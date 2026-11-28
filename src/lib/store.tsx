@@ -6,14 +6,36 @@ import {
   type PostgrestError,
   type RealtimePostgresChangesPayload,
 } from "@supabase/supabase-js";
-import type { Coach, CoachAttendance, Role, School, Session, TimetableSlot } from "./types";
+import type {
+  AccessRequest,
+  AttendanceStatus,
+  Coach,
+  CoachAttendance,
+  Role,
+  School,
+  SchoolEvent,
+  Session,
+  Sport,
+  TimetableSlot,
+} from "./types";
 import { OPEN_ACCESS } from "./access";
 import { addDays, isoWeekday } from "./dates";
-import { PROGRAMME, planSession } from "./programme";
+import {
+  CURRICULUM,
+  PERIODS,
+  PROGRAMME,
+  blockOf,
+  coachBySport,
+  gradeOf,
+  planSession,
+  sessionCode,
+  teachingWeek,
+  weekInBlock,
+} from "./programme";
 import type { ModuleKey } from "./nav";
 import { createClient } from "./supabase/client";
 import type { Database } from "./supabase/database.types";
-import { mapCoach, mapCoachAttendance, mapSchool, mapSession, mapSlot } from "./supabase/mappers";
+import { mapCoach, mapCoachAttendance, mapEvent, mapRequest, mapSchool, mapSession, mapSlot } from "./supabase/mappers";
 
 // ---- lightweight id generator for optimistic-update temp IDs ----
 // (overwritten by the real UUID once each insert's response comes back)
@@ -61,7 +83,10 @@ async function selectAllPages<Row>(
 
 // What a session edit can change, in app terms and in database columns.
 export type SessionPatch = Partial<
-  Pick<Session, "status" | "reason" | "actualDate" | "remarks" | "coachId" | "sport" | "curriculumCode" | "lesson">
+  Pick<
+    Session,
+    "status" | "reason" | "actualDate" | "remarks" | "coachId" | "sport" | "curriculumCode" | "lesson" | "studentsPresent"
+  >
 >;
 const SESSION_COLUMNS: Record<keyof SessionPatch, keyof Tables["pet_sessions"]["Update"]> = {
   status: "status",
@@ -72,14 +97,64 @@ const SESSION_COLUMNS: Record<keyof SessionPatch, keyof Tables["pet_sessions"]["
   sport: "sport",
   curriculumCode: "curriculum_code",
   lesson: "lesson",
+  studentsPresent: "students_present",
 };
+
+export type CoachPatch = Partial<Omit<Coach, "id" | "assignedSchoolId">>;
+const COACH_COLUMNS: Record<keyof CoachPatch, keyof Tables["coaches"]["Update"]> = {
+  name: "name",
+  phone: "phone",
+  status: "status",
+  sport: "sport",
+  qualification: "qualification",
+  experienceYears: "experience_years",
+  specialisation: "specialisation",
+  joiningDate: "joining_date",
+  endDate: "end_date",
+};
+
+export type EventInput = Omit<SchoolEvent, "id" | "schoolId">;
+const EVENT_COLUMNS: Record<keyof EventInput, keyof Tables["school_events"]["Update"]> = {
+  category: "category",
+  name: "name",
+  sport: "sport",
+  date: "event_date",
+  endDate: "end_date",
+  classes: "classes",
+  gender: "gender",
+  venue: "venue",
+  participants: "participants",
+  winner: "winner",
+  runnerUp: "runner_up",
+  result: "result",
+  housePoints: "house_points",
+  notes: "notes",
+};
+
+/** App-shaped fields to database columns, using a key-to-column table. */
+function toColumns<P extends object, R>(patch: P, columns: Record<keyof P, keyof R>): R {
+  const row = {} as R;
+  for (const [key, value] of Object.entries(patch) as [keyof P, unknown][]) {
+    (row as Record<string, unknown>)[columns[key] as string] = value;
+  }
+  return row;
+}
+
+/** An extra session added by hand, outside the weekly timetable. */
+export interface ExtraSession {
+  date: string;
+  period: number;
+  groupLabel: string;
+  sport: Sport;
+  coachId: string | null;
+}
 
 // Until the data (and, with sign-in on, the user's profile) arrives, the app
 // shows a loading screen rather than guessing a role and flashing the wrong
 // screens. With sign-in off, "choose" asks who is using the app.
 export type StartupStatus = "loading" | "choose" | "ready" | "no-profile" | "no-programme" | "error";
 
-export type AttendanceMark = "present" | "absent" | null;
+export type AttendanceMark = AttendanceStatus | null;
 
 export interface ToastMsg {
   id: number;
@@ -116,6 +191,9 @@ interface StoreShape {
   slots: TimetableSlot[];
   sessions: Session[];
   attendance: CoachAttendance[];
+  events: SchoolEvent[];
+  // Requests for access; only admins can read them (empty for everyone else).
+  requests: AccessRequest[];
   status: StartupStatus;
   // True while the realtime channel is connected and streaming changes.
   live: boolean;
@@ -123,11 +201,17 @@ interface StoreShape {
   // actions: each shows its change at once and resolves true once the
   // database has saved it. On failure the change is undone and a toast says so.
   updateSession: (id: string, patch: SessionPatch) => Promise<boolean>;
-  assignCoach: (slotIds: string[], coachId: string | null) => Promise<boolean>;
   addSessions: (from: string, to: string) => Promise<{ created: number; skipped: number } | null>;
-  addCoach: (c: { name: string; phone: string }) => Promise<boolean>;
-  updateCoach: (id: string, patch: Partial<Pick<Coach, "name" | "phone" | "status">>) => Promise<boolean>;
+  addExtraSession: (s: ExtraSession) => Promise<boolean>;
+  reassignBySport: (from: string) => Promise<number | null>;
+  addCoach: (c: CoachPatch & { name: string }) => Promise<boolean>;
+  updateCoach: (id: string, patch: CoachPatch) => Promise<boolean>;
   setAttendance: (coachId: string, date: string, mark: AttendanceMark) => Promise<boolean>;
+  addEvent: (e: EventInput) => Promise<boolean>;
+  updateEvent: (id: string, patch: Partial<EventInput>) => Promise<boolean>;
+  deleteEvent: (id: string) => Promise<boolean>;
+  setHouses: (houses: string[]) => Promise<boolean>;
+  rejectRequest: (id: string, note: string | null) => Promise<boolean>;
 
   // helpers
   coachName: (id: string | null) => string;
@@ -213,6 +297,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [attendance, setAttendance] = useState<CoachAttendance[]>([]);
+  const [events, setEvents] = useState<SchoolEvent[]>([]);
+  const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [profileStatus, setProfileStatus] = useState<StartupStatus>(OPEN_ACCESS ? "ready" : "loading");
   const [dataStatus, setDataStatus] = useState<StartupStatus>("loading");
   const [live, setLive] = useState(false);
@@ -308,11 +394,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       schoolIdRef.current = programmeSchool.id;
       const sid = programmeSchool.id;
 
-      const [coachRows, slotRows, sessionRows, attendanceRows] = await Promise.all([
+      const [coachRows, slotRows, sessionRows, attendanceRows, eventRows, requestRows] = await Promise.all([
         selectAllPages((a, b) => supabase.from("coaches").select("*").eq("assigned_school_id", sid).order("id").range(a, b)),
         selectAllPages((a, b) => supabase.from("timetable_slots").select("*").eq("school_id", sid).order("id").range(a, b)),
         selectAllPages((a, b) => supabase.from("pet_sessions").select("*").eq("school_id", sid).order("id").range(a, b)),
         selectAllPages((a, b) => supabase.from("coach_attendance").select("*").order("id").range(a, b)),
+        selectAllPages((a, b) => supabase.from("school_events").select("*").eq("school_id", sid).order("id").range(a, b)),
+        // Row-level security returns these to admins only.
+        selectAllPages((a, b) => supabase.from("access_requests").select("*").order("created_at", { ascending: false }).range(a, b)),
       ]);
       if (cancelled) return;
 
@@ -322,6 +411,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSlots(slotRows.map(mapSlot));
       setSessions(sessionRows.map(mapSession));
       setAttendance(attendanceRows.map(mapCoachAttendance).filter((a) => ids.has(a.coachId)));
+      setEvents(eventRows.map(mapEvent));
+      setRequests(requestRows.map(mapRequest));
       setDataStatus("ready");
     }
 
@@ -371,6 +462,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         table("coach_attendance"),
         merge(setAttendance, mapCoachAttendance, (row) => coachIdsRef.current.has(row.coach_id))
       )
+      .on<Tables["school_events"]["Row"]>("postgres_changes", table("school_events"), merge(setEvents, mapEvent, inSchool))
+      .on<Tables["access_requests"]["Row"]>("postgres_changes", table("access_requests"), merge(setRequests, mapRequest, () => true))
       .subscribe((s) => setLive(s === "SUBSCRIBED"));
 
     return () => {
@@ -432,37 +525,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sessions, supabase, saveUpdate]
   );
 
-  // Assigns a coach to weekly slots, and to those slots' sessions that nobody
-  // has reported yet. Reported sessions keep the coach who delivered them.
-  const assignCoach = useCallback(
-    async (slotIds: string[], coachId: string | null) => {
-      if (!slotIds.length) return true;
-      const before = { slots, sessions };
-      const ids = new Set(slotIds);
-      const reassign = (s: Session) => s.slotId !== null && ids.has(s.slotId) && s.status === "Not reported";
-      setSlots((prev) => prev.map((s) => (ids.has(s.id) ? { ...s, coachId } : s)));
-      setSessions((prev) => prev.map((s) => (reassign(s) ? { ...s, coachId } : s)));
-      const [slotRes, sessionRes] = await Promise.all([
-        supabase.from("timetable_slots").update({ coach_id: coachId }).in("id", slotIds).select("id"),
-        supabase
-          .from("pet_sessions")
-          .update({ coach_id: coachId })
-          .in("slot_id", slotIds)
-          .eq("status", "Not reported")
-          .select("id"),
-      ]);
-      if (!slotRes.error && slotRes.data.length && !sessionRes.error) return true;
-      setSlots(before.slots);
-      setSessions(before.sessions);
-      saveFailed("assign the coach", slotRes.error ?? sessionRes.error);
-      return false;
+  // The weekly timetable in the shape the by-sport rule reads.
+  const timetable = useMemo(
+    () => slots.map((s) => ({ weekday: s.weekday, period: s.period, groupLabel: s.groupLabel })),
+    [slots]
+  );
+
+  // The latest data, for actions that run straight after another save (a coach
+  // edit followed by a reassignment) and must not see the state from before it.
+  const latest = useRef({ sessions, coaches, timetable });
+  useEffect(() => {
+    latest.current = { sessions, coaches, timetable };
+  }, [sessions, coaches, timetable]);
+
+  // Gives every session from a date on that nobody has reported yet its coach
+  // by the by-sport rule, e.g. after a coach's sport or joining date changes.
+  // Reported sessions keep the coach who delivered them. Returns how many changed.
+  const reassignBySport = useCallback(
+    async (from: string) => {
+      const { sessions, coaches, timetable } = latest.current;
+      const changes = new Map<string | null, string[]>();
+      for (const s of sessions) {
+        if (s.status !== "Not reported" || s.date < from) continue;
+        const coachId = coachBySport(s, timetable, coaches);
+        if (coachId !== s.coachId) changes.set(coachId, [...(changes.get(coachId) ?? []), s.id]);
+      }
+      if (!changes.size) return 0;
+      const before = sessions;
+      const target = new Map([...changes].flatMap(([coachId, ids]) => ids.map((id) => [id, coachId] as const)));
+      setSessions((prev) => prev.map((s) => (target.has(s.id) ? { ...s, coachId: target.get(s.id)! } : s)));
+      let changed = 0;
+      for (const [coachId, ids] of changes) {
+        // Short batches keep each request's list of ids within URL limits.
+        for (let i = 0; i < ids.length; i += 100) {
+          const { data, error } = await supabase
+            .from("pet_sessions")
+            .update({ coach_id: coachId })
+            .in("id", ids.slice(i, i + 100))
+            .select("id");
+          if (error) {
+            setSessions(before);
+            saveFailed("reassign the sessions", error);
+            return null;
+          }
+          changed += data.length;
+        }
+      }
+      return changed;
     },
-    [slots, sessions, supabase, saveFailed]
+    [supabase, saveFailed]
   );
 
   // Adds a session for every timetable slot between two dates, within the
-  // programme's 24 weeks. Sessions that already exist are skipped (each has a
-  // unique code), so running it again is safe.
+  // programme's 24 weeks, each with its coach by sport. Sessions that already
+  // exist are skipped (each has a unique code), so running it again is safe.
   const addSessions = useCallback(
     async (from: string, to: string) => {
       if (!school) return null;
@@ -492,7 +608,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             sport: plan.sport,
             curriculum_code: plan.curriculumCode,
             lesson: plan.lesson,
-            coach_id: slot.coachId,
+            coach_id: coachBySport(plan, timetable, coaches),
           });
         }
       }
@@ -512,17 +628,78 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return { created, skipped: rows.length - created };
     },
-    [school, slots, supabase, saveFailed]
+    [school, slots, timetable, coaches, supabase, saveFailed]
+  );
+
+  // An extra session outside the timetable (a coach taking an additional
+  // class). It follows the programme's lesson plan for that week and sport.
+  const addExtraSession = useCallback(
+    async (x: ExtraSession) => {
+      const week = teachingWeek(x.date);
+      if (!school || !week) return false;
+      const wib = weekInBlock(week);
+      const step = CURRICULUM[x.sport][wib - 1];
+      const base = `${sessionCode(x.date, x.period, x.groupLabel)}-X`;
+      const taken = new Set(sessions.map((s) => s.code));
+      let n = 1;
+      while (taken.has(`${base}${n}`)) n += 1;
+      const { data, error } = await supabase
+        .from("pet_sessions")
+        .insert({
+          code: `${base}${n}`,
+          school_id: school.id,
+          slot_id: null,
+          date: x.date,
+          period: x.period,
+          start_time: PERIODS[x.period].start,
+          end_time: PERIODS[x.period].end,
+          group_label: x.groupLabel,
+          grade: gradeOf(x.groupLabel),
+          teaching_week: week,
+          block: blockOf(week),
+          week_in_block: wib,
+          sport: x.sport,
+          curriculum_code: step.code,
+          lesson: step.lesson,
+          coach_id: x.coachId,
+        })
+        .select("*")
+        .single();
+      if (error) {
+        saveFailed("add the session", error);
+        return false;
+      }
+      setSessions((prev) => upsertById(prev, mapSession(data)));
+      return true;
+    },
+    [school, sessions, supabase, saveFailed]
   );
 
   const addCoach = useCallback(
-    async (c: { name: string; phone: string }) => {
+    async (c: CoachPatch & { name: string }) => {
       if (!school) return false;
-      const temp: Coach = { id: nid("co"), name: c.name, phone: c.phone, assignedSchoolId: school.id, status: "Active" };
+      const temp: Coach = {
+        id: nid("co"),
+        phone: "",
+        status: "Active",
+        sport: null,
+        qualification: null,
+        experienceYears: null,
+        specialisation: null,
+        joiningDate: null,
+        endDate: null,
+        ...c,
+        assignedSchoolId: school.id,
+      };
       setCoaches((prev) => [...prev, temp]);
       const { data, error } = await supabase
         .from("coaches")
-        .insert({ name: c.name, phone: c.phone, assigned_school_id: school.id, status: "Active" })
+        .insert({
+          phone: "",
+          ...toColumns<CoachPatch, Tables["coaches"]["Update"]>(c, COACH_COLUMNS),
+          name: c.name,
+          assigned_school_id: school.id,
+        })
         .select("*")
         .single();
       if (error) {
@@ -537,18 +714,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateCoach = useCallback(
-    (id: string, patch: Partial<Pick<Coach, "name" | "phone" | "status">>) =>
+    (id: string, patch: CoachPatch) =>
       saveUpdate("save the coach", setCoaches, coaches.find((c) => c.id === id), patch, () =>
-        supabase.from("coaches").update(patch).eq("id", id).select("id")
+        supabase
+          .from("coaches")
+          .update(toColumns<CoachPatch, Tables["coaches"]["Update"]>(patch, COACH_COLUMNS))
+          .eq("id", id)
+          .select("id")
       ),
     [coaches, supabase, saveUpdate]
   );
 
+  // A first mark for a day that is still saving, so a quick second tap can
+  // wait for its real id instead of being dropped.
+  const savingMarks = useRef(new Map<string, Promise<CoachAttendance | null>>());
+
   const setAttendanceMark = useCallback(
     async (coachId: string, date: string, mark: AttendanceMark) => {
-      const existing = attendance.find((a) => a.coachId === coachId && a.date === date);
-      // A first tap still saving has no real id to update yet.
-      if (existing && isTempId(existing.id)) return false;
+      const key = `${coachId}|${date}`;
+      let existing = attendance.find((a) => a.coachId === coachId && a.date === date);
+      const saving = savingMarks.current.get(key);
+      if (saving) existing = (await saving) ?? undefined;
+      else if (existing && isTempId(existing.id)) return false;
 
       if (mark === null) {
         if (!existing) return true;
@@ -560,28 +747,115 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      const present = mark === "present";
       if (existing) {
-        return saveUpdate("save attendance", setAttendance, existing, { present }, () =>
-          supabase.from("coach_attendance").update({ present }).eq("id", existing.id).select("id")
+        return saveUpdate("save attendance", setAttendance, existing, { status: mark }, () =>
+          supabase.from("coach_attendance").update({ status: mark }).eq("id", existing.id).select("id")
         );
       }
-      const temp: CoachAttendance = { id: nid("at"), coachId, date, present };
+      const temp: CoachAttendance = { id: nid("at"), coachId, date, status: mark };
       setAttendance((prev) => [...prev, temp]);
+      const insert = (async () => {
+        const { data, error } = await supabase
+          .from("coach_attendance")
+          .insert({ coach_id: coachId, date, status: mark })
+          .select("*")
+          .single();
+        if (error) {
+          setAttendance((prev) => prev.filter((a) => a.id !== temp.id));
+          saveFailed("save attendance", error);
+          return null;
+        }
+        const saved = mapCoachAttendance(data);
+        setAttendance((prev) => swapTemp(prev, temp.id, saved));
+        return saved;
+      })();
+      savingMarks.current.set(key, insert);
+      const saved = await insert;
+      savingMarks.current.delete(key);
+      return saved !== null;
+    },
+    [attendance, supabase, saveUpdate, saveFailed]
+  );
+
+  const addEvent = useCallback(
+    async (e: EventInput) => {
+      if (!school) return false;
+      const temp: SchoolEvent = { ...e, id: nid("ev"), schoolId: school.id };
+      setEvents((prev) => [...prev, temp]);
       const { data, error } = await supabase
-        .from("coach_attendance")
-        .insert({ coach_id: coachId, date, present })
+        .from("school_events")
+        .insert({
+          ...toColumns<EventInput, Tables["school_events"]["Insert"]>(e, EVENT_COLUMNS),
+          school_id: school.id,
+        })
         .select("*")
         .single();
       if (error) {
-        setAttendance((prev) => prev.filter((a) => a.id !== temp.id));
-        saveFailed("save attendance", error);
+        setEvents((prev) => prev.filter((x) => x.id !== temp.id));
+        saveFailed("add the event", error);
         return false;
       }
-      setAttendance((prev) => swapTemp(prev, temp.id, mapCoachAttendance(data)));
+      setEvents((prev) => swapTemp(prev, temp.id, mapEvent(data)));
       return true;
     },
-    [attendance, supabase, saveUpdate, saveFailed]
+    [school, supabase, saveFailed]
+  );
+
+  const updateEvent = useCallback(
+    (id: string, patch: Partial<EventInput>) =>
+      saveUpdate("save the event", setEvents, events.find((e) => e.id === id), patch, () =>
+        supabase
+          .from("school_events")
+          .update(toColumns<Partial<EventInput>, Tables["school_events"]["Update"]>(patch, EVENT_COLUMNS))
+          .eq("id", id)
+          .select("id")
+      ),
+    [events, supabase, saveUpdate]
+  );
+
+  const deleteEvent = useCallback(
+    async (id: string) => {
+      const existing = events.find((e) => e.id === id);
+      if (!existing || isTempId(id)) return false;
+      setEvents((prev) => prev.filter((e) => e.id !== id));
+      const { data, error } = await supabase.from("school_events").delete().eq("id", id).select("id");
+      if (!error && data.length) return true;
+      setEvents((prev) => upsertById(prev, existing));
+      saveFailed("delete the event", error);
+      return false;
+    },
+    [events, supabase, saveFailed]
+  );
+
+  const setHouses = useCallback(
+    async (houses: string[]) => {
+      if (!school) return false;
+      const before = school;
+      setSchool({ ...school, houses });
+      const { data, error } = await supabase.from("schools").update({ houses }).eq("id", school.id).select("id");
+      if (!error && data.length) return true;
+      setSchool(before);
+      saveFailed("save the houses", error);
+      return false;
+    },
+    [school, supabase, saveFailed]
+  );
+
+  // Approving goes through /api/invite-user (it creates the account); turning a
+  // request down is a plain update an admin's row-level access allows.
+  const rejectRequest = useCallback(
+    (id: string, note: string | null) => {
+      const changes = { status: "Rejected" as const, note, reviewedAt: new Date().toISOString() };
+      return saveUpdate("turn the request down", setRequests, requests.find((r) => r.id === id), changes, () =>
+        supabase
+          .from("access_requests")
+          .update({ status: "Rejected", note, reviewed_at: changes.reviewedAt })
+          .eq("id", id)
+          .eq("status", "Pending")
+          .select("id")
+      );
+    },
+    [requests, supabase, saveUpdate]
   );
 
   // Coaches in name order ("Coach 2" before "Coach 10"), everywhere.
@@ -632,14 +906,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       slots,
       sessions,
       attendance,
+      events,
+      requests,
       status,
       live,
       updateSession,
-      assignCoach,
       addSessions,
+      addExtraSession,
+      reassignBySport,
       addCoach,
       updateCoach,
       setAttendance: setAttendanceMark,
+      addEvent,
+      updateEvent,
+      deleteEvent,
+      setHouses,
+      rejectRequest,
       coachName,
       schoolName,
       toasts,
@@ -662,14 +944,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       slots,
       sessions,
       attendance,
+      events,
+      requests,
       status,
       live,
       updateSession,
-      assignCoach,
       addSessions,
+      addExtraSession,
+      reassignBySport,
       addCoach,
       updateCoach,
       setAttendanceMark,
+      addEvent,
+      updateEvent,
+      deleteEvent,
+      setHouses,
+      rejectRequest,
       coachName,
       schoolName,
       toasts,

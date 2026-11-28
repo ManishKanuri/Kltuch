@@ -9,6 +9,13 @@ export interface Coach {
   phone: string;
   assignedSchoolId: string;
   status: CoachStatus;
+  // Decides which sessions the coach takes: each block, the classes playing it.
+  sport: Sport | null;
+  qualification: string | null; // "B.P.Ed"
+  experienceYears: number | null;
+  specialisation: string | null;
+  joiningDate: string | null;
+  endDate: string | null;
 }
 
 export interface School {
@@ -16,6 +23,7 @@ export interface School {
   name: string;
   address: string;
   contactPerson: string;
+  houses: string[]; // for the inter-house points table
 }
 
 export type Sport = "Football" | "Basketball" | "Volleyball";
@@ -75,11 +83,67 @@ export interface Session {
   actualDate: string | null; // when it really happened, if not on the scheduled date
   remarks: string | null; // internal to KLUTCH; never shown to the school
   reportedAt: string | null;
+  studentsPresent: number | null;
 }
+
+export type AttendanceStatus = "Present" | "Late" | "Absent";
+export const ATTENDANCE_STATUSES: AttendanceStatus[] = ["Present", "Late", "Absent"];
 
 export interface CoachAttendance {
   id: string;
   coachId: string;
   date: string;
-  present: boolean;
+  status: AttendanceStatus;
+}
+
+export type EventCategory = "Inter-House" | "Interschool" | "Other";
+export const EVENT_CATEGORIES: EventCategory[] = ["Inter-House", "Interschool", "Other"];
+
+export interface SchoolEvent {
+  id: string;
+  schoolId: string;
+  category: EventCategory;
+  name: string;
+  sport: string | null; // any sport, not only the programme's three
+  date: string;
+  endDate: string | null;
+  classes: string | null; // "9–10"
+  gender: "Boys" | "Girls" | "Mixed" | null;
+  venue: string | null;
+  participants: number | null;
+  winner: string | null;
+  runnerUp: string | null;
+  result: string | null; // interschool: how JGS finished
+  housePoints: Record<string, number>; // inter-house: points per house at this event
+  notes: string | null;
+}
+
+// ---------- Access ----------
+// Who can sign in. Access is granted only by an admin approving a request
+// (or adding someone directly); see src/app/api/invite-user.
+
+export type RequestStatus = "Pending" | "Approved" | "Rejected";
+
+export interface AccessRequest {
+  id: string;
+  fullName: string;
+  email: string;
+  schoolName: string | null;
+  status: RequestStatus;
+  role: Role | null; // granted on approval
+  note: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface PortalUser {
+  id: string;
+  email: string;
+  name: string | null;
+  role: Role | null; // null: an account with no access set up
+  coachId: string | null;
+  schoolId: string | null;
+  status: "Active" | "Invited" | "Inactive";
+  lastSignIn: string | null;
+  createdAt: string;
 }

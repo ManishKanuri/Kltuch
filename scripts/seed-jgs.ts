@@ -1,14 +1,31 @@
-// Loads the JGS PET programme: the school, four placeholder coaches (renamed
-// later on the Coaches screen), the weekly timetable from the school's PDF,
-// and the sessions for the first working period. Safe to rerun: rows that
-// already exist, and coach assignments made in the app, are left alone.
+// Loads the JGS PET programme: the school and its houses, the four coaches
+// with their sports, the weekly timetable from the school's PDF, and the
+// sessions for the first working period, each given a coach by sport. Safe to
+// rerun: rows that already exist, and coach choices made in the app, are left
+// alone.
 //
 //   set -a && source .env.local && set +a && npx tsx scripts/seed-jgs.ts
+//
+// With --reassign, every session nobody has reported yet gets its coach again
+// by the by-sport rule (the same as "Assign by sport" on Coach Onboarding).
 
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/supabase/database.types";
 import { addDays, isoWeekday } from "../src/lib/dates";
-import { PERIODS, PROGRAMME, TIMETABLE, gradeOf, planSession } from "../src/lib/programme";
+import type { Sport } from "../src/lib/types";
+import { PERIODS, PROGRAMME, TIMETABLE, coachBySport, gradeOf, planSession } from "../src/lib/programme";
+import { mapCoach } from "../src/lib/supabase/mappers";
+
+// The school's houses, from the dashboard design; the admin can change them.
+const HOUSES = ["Rohini", "Aryabhatta", "Bhaskara", "Insat"];
+
+// The coaching team and their sports (confirmed by KLUTCH, November 2026).
+const COACHES: { name: string; sport: Sport; joining_date: string }[] = [
+  { name: "Sai", sport: "Football", joining_date: "2026-11-01" },
+  { name: "Samatha", sport: "Volleyball", joining_date: "2026-11-01" },
+  { name: "Kanna", sport: "Basketball", joining_date: "2026-11-14" },
+  { name: "Sujatha", sport: "Basketball", joining_date: "2026-11-01" },
+];
 
 const db = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
   auth: { persistSession: false },
@@ -35,16 +52,28 @@ async function main() {
     console.log("added the school");
   }
 
-  // Coaches
-  const coaches = await must(db.from("coaches").select("id").eq("assigned_school_id", school.id));
-  if (!coaches.length) {
-    await must(
-      db.from("coaches").insert(
-        [1, 2, 3, 4].map((n) => ({ name: `Coach ${n}`, phone: "", assigned_school_id: school.id, status: "Active" as const }))
-      ).select("id")
-    );
-    console.log("added 4 placeholder coaches");
+  if (!school.houses.length) {
+    await must(db.from("schools").update({ houses: HOUSES }).eq("id", school.id).select("id"));
+    console.log(`added the houses: ${HOUSES.join(", ")}`);
   }
+
+  // Coaches. The first version of this script added "Coach 1" to "Coach 4";
+  // those placeholders become the real coaches, in the same order.
+  const existing = await must(db.from("coaches").select("*").eq("assigned_school_id", school.id));
+  for (const [i, coach] of COACHES.entries()) {
+    if (existing.some((c) => c.name === coach.name)) continue;
+    const placeholder = existing.find((c) => c.name === `Coach ${i + 1}`);
+    if (placeholder) {
+      await must(db.from("coaches").update(coach).eq("id", placeholder.id).select("id"));
+      console.log(`renamed ${placeholder.name} to ${coach.name}`);
+    } else {
+      await must(
+        db.from("coaches").insert({ ...coach, phone: "", assigned_school_id: school.id, status: "Active" }).select("id")
+      );
+      console.log(`added ${coach.name}`);
+    }
+  }
+  const coaches = (await must(db.from("coaches").select("*").eq("assigned_school_id", school.id))).map(mapCoach);
 
   // Timetable
   await must(
@@ -65,6 +94,7 @@ async function main() {
   console.log(`timetable: ${slots.length} weekly slots`);
 
   // Sessions for the first working period
+  const timetable = slots.map((s) => ({ weekday: s.weekday, period: s.period, groupLabel: s.group_label }));
   const rows: Database["public"]["Tables"]["pet_sessions"]["Insert"][] = [];
   for (let date: string = PROGRAMME.startDate; date <= PROGRAMME.firstLoadEnd; date = addDays(date, 1)) {
     for (const slot of slots.filter((s) => s.weekday === isoWeekday(date))) {
@@ -86,7 +116,7 @@ async function main() {
         sport: plan.sport,
         curriculum_code: plan.curriculumCode,
         lesson: plan.lesson,
-        coach_id: slot.coach_id,
+        coach_id: coachBySport(plan, timetable, coaches),
       });
     }
   }
@@ -98,6 +128,32 @@ async function main() {
     added += made.length;
   }
   console.log(`sessions ${PROGRAMME.startDate} to ${PROGRAMME.firstLoadEnd}: ${rows.length} planned, ${added} added`);
+
+  // Coaches for sessions that have none (or, with --reassign, for every
+  // session not reported yet), by sport.
+  const reassign = process.argv.includes("--reassign");
+  const sessions = await must(db.from("pet_sessions").select("*").eq("school_id", school.id).eq("status", "Not reported"));
+  const byCoach = new Map<string | null, string[]>();
+  for (const s of sessions) {
+    if (s.coach_id && !reassign) continue;
+    const coachId = coachBySport(
+      { date: s.date, block: s.block, sport: s.sport as Sport | null, groupLabel: s.group_label, period: s.period },
+      timetable,
+      coaches
+    );
+    if (coachId === s.coach_id) continue;
+    byCoach.set(coachId, [...(byCoach.get(coachId) ?? []), s.id]);
+  }
+  let changed = 0;
+  for (const [coachId, ids] of byCoach) {
+    for (let i = 0; i < ids.length; i += 100) {
+      const made = await must(
+        db.from("pet_sessions").update({ coach_id: coachId }).in("id", ids.slice(i, i + 100)).select("id")
+      );
+      changed += made.length;
+    }
+  }
+  console.log(`coaches by sport: ${changed} session${changed === 1 ? "" : "s"} given a coach`);
 }
 
 main().catch((err) => {

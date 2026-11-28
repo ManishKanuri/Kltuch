@@ -6,9 +6,13 @@ import { OPEN_ACCESS } from "@/lib/access";
 // unauthenticated users to /login. Mirrors @supabase/ssr's documented
 // middleware pattern for the Next.js App Router.
 export async function middleware(request: NextRequest) {
-  // While sign-in is off, nobody is sent to /login, and /login sends people in.
+  const { pathname } = request.nextUrl;
+  // Pages for people who aren't signed in: sign in, and ask for access.
+  const isPublicPage = pathname.startsWith("/login") || pathname.startsWith("/request-access");
+
+  // While sign-in is off, nobody is sent to /login, and its pages send people in.
   if (OPEN_ACCESS) {
-    if (request.nextUrl.pathname.startsWith("/login")) {
+    if (isPublicPage) {
       const url = request.nextUrl.clone();
       url.pathname = "/";
       return NextResponse.redirect(url);
@@ -41,15 +45,14 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isLoginRoute = request.nextUrl.pathname.startsWith("/login");
-
-  if (!user && !isLoginRoute) {
+  // Without an account (an admin approves every one), only the public pages open.
+  if (!user && !isPublicPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (user && isLoginRoute) {
+  if (user && isPublicPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
@@ -58,8 +61,10 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Skips the sign-in redirect: the Google Sheet feed (it checks its own token)
+// and "Forgot password?" (for people who can't sign in).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/sheet-export|api/forgot-password|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

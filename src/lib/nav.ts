@@ -4,12 +4,15 @@ import type { Role } from "./types";
 
 export type ModuleKey =
   | "dashboard"
+  | "tracking"
+  | "classes"
+  | "coach-info"
+  | "tournaments"
+  | "curriculum"
   | "sessions"
-  | "timetable"
-  | "coaches"
   | "attendance"
-  | "school-view"
-  | "coach-view"
+  | "coach-analytics"
+  | "onboarding"
   | "team-access";
 
 export interface NavItem {
@@ -18,62 +21,57 @@ export interface NavItem {
   icon: IconName;
 }
 
-export interface NavSection {
-  label: string;
-  items: NavItem[];
-}
+// Groups are separated by a gap in the sidebar, as in the deck.
+export type NavGroup = NavItem[];
 
-export const ADMIN_NAV: NavSection[] = [
-  {
-    label: "Overview",
-    items: [{ key: "dashboard", label: "Dashboard", icon: "dashboard" }],
-  },
-  {
-    label: "Sessions",
-    items: [
-      { key: "sessions", label: "Session tracking", icon: "session" },
-      { key: "timetable", label: "Timetable", icon: "calendar" },
-    ],
-  },
-  {
-    label: "Coaches",
-    items: [
-      { key: "attendance", label: "Coach attendance", icon: "attendance" },
-      { key: "coaches", label: "Coaches", icon: "coaches" },
-    ],
-  },
-  {
-    label: "Other views",
-    items: [
-      { key: "school-view", label: "School view", icon: "school" },
-      { key: "coach-view", label: "Coach view", icon: "mobile" },
-    ],
-  },
-  // Invites only matter once sign-in is back on.
-  ...(OPEN_ACCESS
-    ? []
-    : [{ label: "Admin", items: [{ key: "team-access" as const, label: "Team access", icon: "coaches" as const }] }]),
+// Admins see and change everything: the programme's analytics first, then
+// the day-to-day operations.
+const ADMIN_NAV: NavGroup[] = [
+  [
+    { key: "dashboard", label: "Dashboard", icon: "home" },
+    { key: "tracking", label: "Session Tracking", icon: "grid" },
+    { key: "classes", label: "Class Analytics", icon: "analytics" },
+    { key: "coach-info", label: "Coaches Information", icon: "users" },
+    { key: "tournaments", label: "Tournaments", icon: "trophy" },
+    { key: "curriculum", label: "Curriculum", icon: "list" },
+  ],
+  [
+    { key: "sessions", label: "Session Management", icon: "clipboard" },
+    { key: "attendance", label: "Coach Attendance", icon: "calendar" },
+    { key: "coach-analytics", label: "Coach Analytics", icon: "analytics" },
+    { key: "onboarding", label: "Coach Onboarding", icon: "user-plus" },
+  ],
+  // Accounts only matter once sign-in is back on.
+  ...(OPEN_ACCESS ? [] : [[{ key: "team-access" as const, label: "User Management", icon: "users" as const }]]),
 ];
 
-export const PAGE_TITLES: Record<ModuleKey, string> = {
-  dashboard: "Programme Dashboard",
-  sessions: "Session Tracking",
-  timetable: "Timetable",
-  coaches: "Coaches",
-  attendance: "Coach Attendance",
-  "school-view": "School View",
-  "coach-view": "Coach View",
-  "team-access": "Team Access",
-};
+// The school views its programme; it never sees coach attendance or remarks.
+const SCHOOL_NAV: NavGroup[] = [
+  [
+    { key: "dashboard", label: "Dashboard", icon: "home" },
+    { key: "tracking", label: "Session Tracking", icon: "grid" },
+    { key: "curriculum", label: "Curriculum", icon: "list" },
+    { key: "tournaments", label: "Tournaments & Events", icon: "trophy" },
+    { key: "coach-info", label: "Coaches", icon: "users" },
+  ],
+];
+
+// Coaches view their schedule; admins record what happened.
+const COACH_NAV: NavGroup[] = [
+  [
+    { key: "dashboard", label: "My Week", icon: "home" },
+    { key: "tracking", label: "Session Tracking", icon: "grid" },
+    { key: "curriculum", label: "Curriculum", icon: "list" },
+    { key: "tournaments", label: "Tournaments & Events", icon: "trophy" },
+  ],
+];
+
+export const NAV: Record<Role, NavGroup[]> = { admin: ADMIN_NAV, school: SCHOOL_NAV, coach: COACH_NAV };
+
+export const canOpen = (role: Role, m: ModuleKey) => NAV[role].some((group) => group.some((item) => item.key === m));
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: "Admin",
   coach: "Coach",
   school: "School",
-};
-
-export const ROLE_HOME: Record<Role, ModuleKey> = {
-  admin: "dashboard",
-  coach: "coach-view",
-  school: "school-view",
 };

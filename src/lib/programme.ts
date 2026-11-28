@@ -4,11 +4,17 @@
 // Sessions store the plan they were created with, so changing anything here
 // only affects sessions added afterwards.
 
-import type { SessionStatus, Sport } from "./types";
+import { isoWeekday } from "./dates";
+import type { Coach, SessionStatus, Sport } from "./types";
 
 export const PROGRAMME = {
   code: "JGS",
   schoolName: "Johnson Grammar School, Mallapur",
+  // How the school is named on screen.
+  displayName: "Johnson Grammar School (ICSE), Mallapur",
+  shortName: "JGS Mallapur",
+  periodLabel: "Nov 2026 – Apr 2027",
+  academicYear: "2026–27",
   startDate: "2026-11-02", // Monday of teaching week 1
   weeksPerBlock: 6,
   totalWeeks: 24,
@@ -163,6 +169,10 @@ export function gradeOf(group: string): number | null {
 export const classLabel = (grade: number | null, group = "") =>
   grade ? `Class ${grade}` : `Mixed ${gradesOf(group).sort((a, b) => a - b).join("/")}`;
 
+/** The section(s) within the class: "9B" -> "B", "10J/10L" -> "J/L"; a mixed group keeps its label. */
+export const sectionOf = (group: string) =>
+  gradeOf(group) === null ? group : group.split("/").map((part) => part.replace(/^\d+/, "")).join("/");
+
 /** Teaching week 1–24 for a date, or null outside the programme. */
 export function teachingWeek(date: string): number | null {
   const days = Math.round((Date.parse(date) - Date.parse(PROGRAMME.startDate)) / 86_400_000);
@@ -236,4 +246,56 @@ export function planSession(
     curriculumCode: step?.code ?? null,
     lesson: step?.lesson ?? null,
   };
+}
+
+// ---------- Who takes a session ----------
+// Coaches are assigned by sport: each block, a coach takes the classes playing
+// their sport. Where two coaches share a sport (two basketball coaches), that
+// block's classes for the sport are split between them in class order, so
+// each keeps the same sections for all six weeks. A coach counts from their
+// joining date until their end date.
+
+type CoachForPlan = Pick<Coach, "id" | "name" | "sport" | "status" | "joiningDate" | "endDate">;
+
+/** Active coaches of a sport working on a date, in name order. */
+export function coachesFor(sport: Sport, date: string, coaches: CoachForPlan[]): CoachForPlan[] {
+  return coaches
+    .filter(
+      (c) =>
+        c.sport === sport &&
+        c.status === "Active" &&
+        (!c.joiningDate || c.joiningDate <= date) &&
+        (!c.endDate || c.endDate >= date)
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+type WeeklySlot = { weekday: number; period: number; groupLabel: string };
+
+const slotOrder = (a: WeeklySlot, b: WeeklySlot) =>
+  Math.min(...gradesOf(a.groupLabel)) - Math.min(...gradesOf(b.groupLabel)) ||
+  a.groupLabel.localeCompare(b.groupLabel, undefined, { numeric: true }) ||
+  a.weekday - b.weekday ||
+  a.period - b.period;
+
+/**
+ * The coach for a session under the by-sport rule, or null when no coach has
+ * that sport (or the session's sport isn't confirmed yet).
+ */
+export function coachBySport(
+  session: { date: string; block: number; sport: Sport | null; groupLabel: string; period: number },
+  timetable: WeeklySlot[],
+  coaches: CoachForPlan[]
+): string | null {
+  if (!session.sport) return null;
+  const pool = coachesFor(session.sport, session.date, coaches);
+  if (pool.length <= 1) return pool[0]?.id ?? null;
+  const weekday = isoWeekday(session.date);
+  const shared = timetable.filter((t) => sportFor(t.groupLabel, session.block) === session.sport).sort(slotOrder);
+  const index = shared.findIndex(
+    (t) => t.weekday === weekday && t.period === session.period && t.groupLabel === session.groupLabel
+  );
+  if (index < 0) return pool[0].id; // an extra session outside the timetable
+  const share = Math.ceil(shared.length / pool.length);
+  return pool[Math.min(pool.length - 1, Math.floor(index / share))].id;
 }

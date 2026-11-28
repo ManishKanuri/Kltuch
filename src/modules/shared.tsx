@@ -1,91 +1,155 @@
 "use client";
 
-// Pieces the admin dashboard and the school view share, so both describe the
-// programme with the same numbers.
+// Pieces several pages share, so every view filters, labels and exports
+// sessions the same way.
 
-import { useMemo } from "react";
-import { sessionClass, tally, tallyBy } from "@/lib/analytics";
-import type { StackedRow, WeekColumn } from "@/components/charts";
-import { weekDates } from "@/components/session";
-import { GRADES, PROGRAMME, ROTATION, blockOf, teachingWeek, weekStart } from "@/lib/programme";
-import { addDays, shortDay } from "@/lib/dates";
-import { SPORT_COLOR, SPORT_ICON, type Session } from "@/lib/types";
-import { Icon } from "@/components/icons";
-import { Card } from "@/components/ui";
+import { useMemo, useState } from "react";
+import { bucketOf, tally, tallyBy, type Tally } from "@/lib/analytics";
+import { shortDay } from "@/lib/dates";
+import { PROGRAMME, blockOf, sectionOf, teachingWeek } from "@/lib/programme";
+import { SPORTS, type Coach, type Session, type Sport } from "@/lib/types";
+import { BUCKET_HEX, PAIR_HEX, type BarGroup, type Segment } from "@/components/charts";
+import { SPORT_HEX } from "@/components/ui";
+import { sessionClass, statusLabel, weekDates, type Cell } from "@/lib/report";
 
-const CLASS_ORDER = (label: string) => {
-  const n = /^Class (\d+)/.exec(label)?.[1];
-  return n ? Number(n) : 99;
+export { sessionClass, sessionRows, statusLabel, weekDates } from "@/lib/report";
+
+export const ALL = "all";
+
+export const STATUS_PILL_VALUE: Record<string, string> = {
+  Completed: "Done",
+  "Not done": "Not Done",
+  "Not recorded": "Not reported",
+  Upcoming: "Upcoming",
+  Cancelled: "Cancelled",
+  Postponed: "Postponed",
 };
 
-export function useProgrammeCharts(sessions: Session[], today: string) {
+// ---------------- Filters ----------------
+export interface SessionFilter {
+  week: string;
+  date: string;
+  cls: string;
+  section: string;
+  sport: string;
+  coach: string;
+  status: string;
+  q: string;
+}
+
+export const EMPTY_FILTER: SessionFilter = { week: ALL, date: "", cls: ALL, section: ALL, sport: ALL, coach: ALL, status: ALL, q: "" };
+
+export function useSessionFilter(initial: Partial<SessionFilter> = {}) {
+  const [filter, setFilter] = useState<SessionFilter>({ ...EMPTY_FILTER, ...initial });
+  const set = <K extends keyof SessionFilter>(key: K, value: SessionFilter[K]) =>
+    setFilter((f) => ({ ...f, [key]: value, ...(key === "cls" ? { section: ALL } : {}) }));
+  const reset = () => setFilter({ ...EMPTY_FILTER, ...initial });
+  return { filter, set, reset };
+}
+
+export function applyFilter(sessions: Session[], f: SessionFilter, today: string, coachName: (id: string | null) => string) {
+  const q = f.q.trim().toLowerCase();
+  return sessions.filter(
+    (s) =>
+      (f.week === ALL || String(s.teachingWeek) === f.week) &&
+      (!f.date || s.date === f.date) &&
+      (f.cls === ALL || sessionClass(s) === f.cls) &&
+      (f.section === ALL || sectionOf(s.groupLabel) === f.section) &&
+      (f.sport === ALL || (s.sport ?? "none") === f.sport) &&
+      (f.coach === ALL || (s.coachId ?? "none") === f.coach) &&
+      (f.status === ALL || statusLabel(s, today) === f.status) &&
+      (!q ||
+        [s.groupLabel, sessionClass(s), s.sport ?? "", s.lesson ?? "", s.curriculumCode ?? "", coachName(s.coachId)]
+          .join(" ")
+          .toLowerCase()
+          .includes(q))
+  );
+}
+
+/** Choices for the filter selects, from the sessions that exist. */
+export function useFilterOptions(sessions: Session[], coaches: Coach[], cls: string) {
   return useMemo(() => {
-    const current = teachingWeek(today);
-    const weeks: WeekColumn[] = [...tallyBy(sessions, today, (s) => String(s.teachingWeek))]
-      .map(([week, t]) => ({ week: Number(week), dates: weekDates(Number(week)), tally: t, current: Number(week) === current }))
+    const weeks = [...new Set(sessions.map((s) => s.teachingWeek))].sort((a, b) => a - b);
+    const classes = [...new Set(sessions.map(sessionClass))].sort(byClass);
+    const sections = [...new Set(sessions.filter((s) => cls === ALL || sessionClass(s) === cls).map((s) => sectionOf(s.groupLabel)))].sort(
+      (a, b) => a.localeCompare(b, undefined, { numeric: true })
+    );
+    return {
+      weeks: [{ value: ALL, label: "All weeks" }, ...weeks.map((w) => ({ value: String(w), label: `Week ${w} (${weekDates(w)})` }))],
+      classes: [{ value: ALL, label: "All classes" }, ...classes.map((c) => ({ value: c, label: c }))],
+      sections: [{ value: ALL, label: "All sections" }, ...sections.map((s) => ({ value: s, label: s }))],
+      sports: [{ value: ALL, label: "All sports" }, ...SPORTS.map((s) => ({ value: s, label: s }))],
+      coaches: [
+        { value: ALL, label: "All coaches" },
+        ...coaches.map((c) => ({ value: c.id, label: c.name })),
+        { value: "none", label: "No coach" },
+      ],
+      statuses: [ALL, "Completed", "Postponed", "Cancelled", "Not done", "Not recorded", "Upcoming"].map((v) => ({
+        value: v,
+        label: v === ALL ? "All statuses" : v,
+      })),
+    };
+  }, [sessions, coaches, cls]);
+}
+
+export const byClass = (a: string, b: string) => {
+  const n = (label: string) => Number(/^Class (\d+)/.exec(label)?.[1] ?? 99);
+  return n(a) - n(b) || a.localeCompare(b);
+};
+
+// ---------------- Analytics shared by the overview pages ----------------
+export function useProgrammeNumbers(sessions: Session[], today: string) {
+  return useMemo(() => {
+    const overall = tally(sessions, today);
+    const weeks = [...tallyBy(sessions, today, (s) => String(s.teachingWeek))]
+      .map(([w, t]) => ({ week: Number(w), tally: t }))
       .sort((a, b) => a.week - b.week);
-    const byClass: StackedRow[] = [...tallyBy(sessions, today, sessionClass)]
-      .map(([label, t]) => ({ label, tally: t }))
-      .sort((a, b) => CLASS_ORDER(a.label) - CLASS_ORDER(b.label) || a.label.localeCompare(b.label));
-    const bySport: StackedRow[] = [...tallyBy(sessions, today, (s) => s.sport ?? "Sport to confirm")]
-      .map(([label, t]) => ({ label, tally: t }))
-      .sort((a, b) => b.tally.total - a.tally.total);
-    return { weeks, byClass, bySport, overall: tally(sessions, today) };
+    const classes = [...tallyBy(sessions, today, sessionClass)].map(([label, t]) => ({ label, tally: t })).sort((a, b) => byClass(a.label, b.label));
+    const sports = SPORTS.map((sport) => ({ sport, tally: tally(sessions.filter((s) => s.sport === sport), today) }));
+    return { overall, weeks, classes, sports };
   }, [sessions, today]);
 }
 
-/** Where the programme is today: teaching week, block, and each class's sport. */
-export function ProgrammeStrip({ today }: { today: string }) {
+/** Completed against scheduled (due) per teaching week, for the weekly trend. */
+export const weeklyGroups = (weeks: { week: number; tally: Tally }[]): BarGroup[] =>
+  weeks.map((w) => ({ label: `W${w.week}`, sub: weekDates(w.week), values: [w.tally.Done, w.tally.due] }));
+
+export const weeklySeries = [
+  { label: "Completed", color: PAIR_HEX.done },
+  { label: "Scheduled so far", color: PAIR_HEX.planned },
+];
+
+export const sportSegments = (sports: { sport: Sport; tally: Tally }[], key: "Done" | "total" = "Done"): Segment[] =>
+  sports.map((s) => ({ label: s.sport, value: s.tally[key], color: SPORT_HEX[s.sport] }));
+
+export const statusSegments = (t: Tally): Segment[] => [
+  { label: "Completed", value: t.Done, color: BUCKET_HEX.Done },
+  { label: "Postponed", value: t.Postponed, color: BUCKET_HEX.Postponed },
+  { label: "Missed", value: t.Missed, color: BUCKET_HEX.Missed },
+  { label: "Not recorded", value: t["Not reported"], color: BUCKET_HEX["Not reported"] },
+];
+
+/** Where the programme is today, in words. */
+export function programmeWhere(today: string) {
   const week = teachingWeek(today);
-  const before = today < PROGRAMME.startDate;
-  const after = !week && !before;
-  const block = week ? blockOf(week) : before ? 1 : 4;
-  const blockFrom = weekStart((block - 1) * PROGRAMME.weeksPerBlock + 1);
-  const blockTo = addDays(weekStart(block * PROGRAMME.weeksPerBlock), 5);
-  const daysToStart = Math.round((Date.parse(PROGRAMME.startDate) - Date.parse(today)) / 86_400_000);
-
-  return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="text-[13px] font-medium text-muted">{PROGRAMME.schoolName}, Classes 8–12</div>
-          <div className="mt-1 font-display text-[1.75rem] font-black leading-tight tracking-[-0.03em] text-content">
-            {before
-              ? `Starts ${shortDay(PROGRAMME.startDate)}, in ${daysToStart} day${daysToStart === 1 ? "" : "s"}`
-              : after
-                ? "All 24 weeks are complete"
-                : `Week ${week} of ${PROGRAMME.totalWeeks}`}
-          </div>
-          <div className="mt-1 text-sm text-muted">
-            Block {block} of 4 runs {shortDay(blockFrom)} to {shortDay(blockTo)}
-            {week ? `, week ${((week - 1) % PROGRAMME.weeksPerBlock) + 1} of 6` : ""}.
-          </div>
-        </div>
-        <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-5">
-          {GRADES.map((g) => {
-            const sport = ROTATION[block][g];
-            return (
-              <li key={g} className="bg-surface px-3.5 py-2.5 last:col-span-2 sm:last:col-span-1">
-                <div className="text-[12px] font-medium text-muted">Class {g}</div>
-                <div className="mt-1 flex items-center gap-1.5 text-[13.5px] font-semibold text-content">
-                  <Icon name={SPORT_ICON[sport]} size={14} style={{ color: SPORT_COLOR[sport] }} />
-                  {sport}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </Card>
-  );
+  if (today < PROGRAMME.startDate) return `Starts ${shortDay(PROGRAMME.startDate)}`;
+  if (!week) return "All 24 weeks complete";
+  return `Week ${week} of ${PROGRAMME.totalWeeks}, block ${blockOf(week)}`;
 }
 
-export function ChartCard({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
-  return (
-    <Card className="p-5">
-      <h2 className="font-display text-[1.0625rem] font-extrabold tracking-[-0.015em] text-content">{title}</h2>
-      {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
-      <div className="mt-4">{children}</div>
-    </Card>
-  );
+export { bucketOf };
+
+// ---------------- Excel export ----------------
+
+/** Downloads an .xlsx with one sheet per table; the first row of each is the header. */
+export async function exportXlsx(fileName: string, sheets: { sheet: string; rows: Cell[][] }[]) {
+  const { default: writeExcelFile } = await import("write-excel-file/browser");
+  const toCells = (rows: Cell[][]) =>
+    rows.map((row, i) => row.map((value) => (i === 0 ? { value: value ?? "", fontWeight: "bold" as const } : value)));
+  const widths = (rows: Cell[][]) =>
+    (rows[0] ?? []).map((_, c) => ({ width: Math.min(48, Math.max(8, ...rows.slice(0, 200).map((r) => String(r[c] ?? "").length + 2))) }));
+  await writeExcelFile(
+    sheets.map((s) => ({ data: toCells(s.rows), sheet: s.sheet.slice(0, 31), columns: widths(s.rows), stickyRowsCount: 1 }))
+  ).toFile(fileName);
 }
+

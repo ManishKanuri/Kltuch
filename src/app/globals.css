@@ -2,50 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------- Theme tokens (space-separated RGB channels for <alpha-value>) ----------
-   Light = the site's paper/ink; dark = the site's navy ink, never neutral black. */
+/* ---------- Tokens (space-separated RGB channels for <alpha-value>) ----------
+   From the KLUTCH Dashboard deck: cool light ground, navy text. */
 :root {
-  --bg: 242 243 246;        /* paper  #F2F3F6 */
-  --surface: 255 255 255;   /* paper-2 */
-  --elevated: 246 247 250;
-  --content: 11 18 40;      /* ink    #0B1228 */
-  --muted: 78 90 120;       /* ink-2  #4E5A78 */
-  --faint: 99 110 137;      /* ink-3  #636E89 */
-  --line: 201 207 221;      /* rule   #C9CFDD */
+  --bg: 244 247 252;        /* #F4F7FC */
+  --surface: 255 255 255;
+  --elevated: 240 244 250;  /* #F0F4FA */
+  --content: 13 27 62;      /* #0D1B3E */
+  --muted: 71 85 115;       /* #475573 */
+  --faint: 102 115 143;     /* #66738F */
+  --line: 221 228 239;      /* #DDE4EF */
 
-  --accent: 18 58 214;      /* field  #123AD6 */
-  --good: 78 110 0;         /* lime, darkened to stay legible on paper */
-  --warn: 154 103 0;
-  --bad: 181 48 13;         /* cta-hover */
+  /* text-safe on white */
+  --accent: 0 98 230;       /* #0062E6 */
+  --good: 22 115 58;        /* #16733A */
+  --warn: 166 88 0;         /* #A65800 */
+  --bad: 196 40 40;         /* #C42828 */
 
-  --hue-blue: 18 58 214;
-  --hue-orange: 204 58 17;  /* cta */
-  --hue-lime: 159 197 22;   /* lime */
-  --hue-amber: 224 161 0;
+  /* fills: status marks pass colour-blind separation as a set (see charts.tsx) */
+  --hue-blue: 0 108 246;    /* #006CF6 brand blue */
+  --hue-orange: 255 137 0;  /* #FF8900 brand orange */
+  --hue-lime: 179 240 0;    /* #B3F000 brand lime */
+  --hue-green: 22 115 58;   /* #16733A done */
+  --hue-red: 255 107 107;   /* #FF6B6B missed */
+  --hue-amber: 247 169 59;  /* #F7A93B postponed */
+  --hue-purple: 124 58 237; /* #7C3AED */
 
-  --focus: 204 58 17;
-}
-
-.dark {
-  --bg: 7 11 26;
-  --surface: 14 22 46;
-  --elevated: 20 30 58;
-  --content: 247 249 255;   /* field-ink */
-  --muted: 168 178 202;
-  --faint: 124 136 166;
-  --line: 33 44 77;
-
-  --accent: 128 152 255;
-  --good: 198 226 74;
-  --warn: 242 181 58;
-  --bad: 255 112 67;
-
-  --hue-blue: 78 123 255;
-  --hue-orange: 255 112 67;
-  --hue-lime: 198 226 74;
-  --hue-amber: 242 181 58;
-
-  --focus: 255 112 67;
+  --focus: 0 108 246;
 }
 
 html,
@@ -57,23 +40,17 @@ body {
   background-color: rgb(var(--bg));
   color: rgb(var(--content));
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.3s cubic-bezier(.22,.61,.36,1), color 0.3s cubic-bezier(.22,.61,.36,1);
-}
-
-/* Archivo is a variable font; the site sets headings at width 106. */
-.font-display {
-  font-variation-settings: "wdth" 106;
 }
 
 ::selection {
-  background: rgba(198, 226, 74, 0.5);
-  color: #0b1228;
+  background: rgba(179, 240, 0, 0.55);
+  color: #011835;
 }
 
 :focus-visible {
   outline: 3px solid rgb(var(--focus));
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -92,7 +69,7 @@ body {
   height: 8px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgb(var(--accent) / 0.35);
+  background: rgb(var(--content) / 0.18);
   border-radius: 999px;
 }
 .scrollbar-thin::-webkit-scrollbar-track {
@@ -100,32 +77,32 @@ body {
 }
 
 @layer components {
-  /* Alternating table row — theme aware */
-  .row-alt {
-    background-color: rgb(var(--content) / 0.022);
-  }
-
-  /* Inputs / selects — square, hairline, field-blue focus */
+  /* Inputs and selects: white, rounded, blue focus ring */
   .k-field {
-    @apply w-full rounded-sm border border-line bg-surface px-3 py-2 text-sm text-content outline-none transition-colors;
+    @apply h-10 w-full rounded-lg border border-line bg-surface px-3 text-[14px] text-content outline-none transition-colors;
+  }
+  textarea.k-field {
+    @apply h-auto py-2;
+  }
+  select.k-field {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230D1B3E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
   }
   .k-field:focus {
-    border-color: rgb(var(--accent));
-    box-shadow: 0 0 0 3px rgb(var(--accent) / 0.16);
+    border-color: rgb(var(--hue-blue));
+    box-shadow: 0 0 0 3px rgb(var(--hue-blue) / 0.16);
   }
   .k-field::placeholder {
     color: rgb(var(--faint));
   }
-
-  /* Meter track — the site's 6px pill bar */
-  .meter {
-    @apply h-1.5 w-full overflow-hidden rounded-full;
-    background-color: rgb(var(--content) / 0.1);
+  .k-field:disabled {
+    @apply cursor-not-allowed bg-elevated text-faint;
   }
 
-  /* Faint court markings — the brand's signature texture, for fixed-blue surfaces */
-  .court-lines {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260' viewBox='0 0 420 260' fill='none' stroke='%23F7F9FF' stroke-width='1.5'%3E%3Crect x='10' y='10' width='400' height='240'/%3E%3Cline x1='210' y1='10' x2='210' y2='250'/%3E%3Ccircle cx='210' cy='130' r='38'/%3E%3Crect x='10' y='70' width='60' height='120'/%3E%3Crect x='350' y='70' width='60' height='120'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
+  /* A track for ratio bars */
+  .meter {
+    @apply h-2 w-full overflow-hidden rounded-full;
+    background-color: rgb(var(--content) / 0.08);
   }
 }

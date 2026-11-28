@@ -39,6 +39,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_requests: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          role: Database["public"]["Enums"]["role"] | null
+          school_name: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          role?: Database["public"]["Enums"]["role"] | null
+          school_name?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          role?: Database["public"]["Enums"]["role"] | null
+          school_name?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       assessments: {
         Row: {
           class_id: string
@@ -212,6 +251,7 @@ export type Database = {
           date: string
           id: string
           present: boolean
+          status: string
         }
         Insert: {
           coach_id: string
@@ -219,6 +259,7 @@ export type Database = {
           date: string
           id?: string
           present?: boolean
+          status: string
         }
         Update: {
           coach_id?: string
@@ -226,6 +267,7 @@ export type Database = {
           date?: string
           id?: string
           present?: boolean
+          status?: string
         }
         Relationships: [
           {
@@ -241,30 +283,48 @@ export type Database = {
         Row: {
           assigned_school_id: string
           created_at: string
+          end_date: string | null
+          experience_years: number | null
           id: string
+          joining_date: string | null
           name: string
           phone: string
+          qualification: string | null
           rating: number
+          specialisation: string | null
+          sport: Database["public"]["Enums"]["sport"] | null
           status: Database["public"]["Enums"]["coach_status"]
           updated_at: string
         }
         Insert: {
           assigned_school_id: string
           created_at?: string
+          end_date?: string | null
+          experience_years?: number | null
           id?: string
+          joining_date?: string | null
           name: string
           phone: string
+          qualification?: string | null
           rating?: number
+          specialisation?: string | null
+          sport?: Database["public"]["Enums"]["sport"] | null
           status?: Database["public"]["Enums"]["coach_status"]
           updated_at?: string
         }
         Update: {
           assigned_school_id?: string
           created_at?: string
+          end_date?: string | null
+          experience_years?: number | null
           id?: string
+          joining_date?: string | null
           name?: string
           phone?: string
+          qualification?: string | null
           rating?: number
+          specialisation?: string | null
+          sport?: Database["public"]["Enums"]["sport"] | null
           status?: Database["public"]["Enums"]["coach_status"]
           updated_at?: string
         }
@@ -466,6 +526,7 @@ export type Database = {
           sport: Database["public"]["Enums"]["sport"] | null
           start_time: string
           status: Database["public"]["Enums"]["delivery_status"]
+          students_present: number | null
           teaching_week: number
           updated_at: string
           week_in_block: number
@@ -492,6 +553,7 @@ export type Database = {
           sport?: Database["public"]["Enums"]["sport"] | null
           start_time: string
           status?: Database["public"]["Enums"]["delivery_status"]
+          students_present?: number | null
           teaching_week: number
           updated_at?: string
           week_in_block: number
@@ -518,6 +580,7 @@ export type Database = {
           sport?: Database["public"]["Enums"]["sport"] | null
           start_time?: string
           status?: Database["public"]["Enums"]["delivery_status"]
+          students_present?: number | null
           teaching_week?: number
           updated_at?: string
           week_in_block?: number
@@ -588,11 +651,83 @@ export type Database = {
           },
         ]
       }
+      school_events: {
+        Row: {
+          category: string
+          classes: string | null
+          created_at: string
+          end_date: string | null
+          event_date: string
+          gender: string | null
+          house_points: Json
+          id: string
+          name: string
+          notes: string | null
+          participants: number | null
+          result: string | null
+          runner_up: string | null
+          school_id: string
+          sport: string | null
+          updated_at: string
+          venue: string | null
+          winner: string | null
+        }
+        Insert: {
+          category: string
+          classes?: string | null
+          created_at?: string
+          end_date?: string | null
+          event_date: string
+          gender?: string | null
+          house_points?: Json
+          id?: string
+          name: string
+          notes?: string | null
+          participants?: number | null
+          result?: string | null
+          runner_up?: string | null
+          school_id: string
+          sport?: string | null
+          updated_at?: string
+          venue?: string | null
+          winner?: string | null
+        }
+        Update: {
+          category?: string
+          classes?: string | null
+          created_at?: string
+          end_date?: string | null
+          event_date?: string
+          gender?: string | null
+          house_points?: Json
+          id?: string
+          name?: string
+          notes?: string | null
+          participants?: number | null
+          result?: string | null
+          runner_up?: string | null
+          school_id?: string
+          sport?: string | null
+          updated_at?: string
+          venue?: string | null
+          winner?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_events_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       schools: {
         Row: {
           address: string
           contact_person: string
           created_at: string
+          houses: string[]
           id: string
           name: string
           updated_at: string
@@ -601,6 +736,7 @@ export type Database = {
           address: string
           contact_person: string
           created_at?: string
+          houses?: string[]
           id?: string
           name: string
           updated_at?: string
@@ -609,6 +745,7 @@ export type Database = {
           address?: string
           contact_person?: string
           created_at?: string
+          houses?: string[]
           id?: string
           name?: string
           updated_at?: string
@@ -807,6 +944,10 @@ export type Database = {
         Returns: Database["public"]["Enums"]["role"]
       }
       current_school_id: { Args: never; Returns: string }
+      request_access: {
+        Args: { p_email: string; p_full_name: string; p_school_name: string }
+        Returns: undefined
+      }
     }
     Enums: {
       cancelled_by: "School" | "KLUTCH"

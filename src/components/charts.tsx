@@ -1,17 +1,22 @@
 "use client";
 
+// Charts in the deck's style: donuts, grouped bars, horizontal bars and
+// stacked status bars. Each has a legend or direct labels, a readout for the
+// hovered mark, and (for the bigger charts) a table view, so no value depends
+// on colour alone.
+
 import { useState } from "react";
 import { BUCKETS, type Bucket, type Tally } from "@/lib/analytics";
 
-// Status colours: lime = done, orange = missed, amber = postponed, mid grey =
-// due but not reported, light grey = still to come. (Checked for colour-blind
-// separation; the legend, tooltips and table view carry the values too.)
-export const BUCKET_FILL: Record<Bucket, string> = {
-  Done: "bg-hue-lime",
-  Missed: "bg-hue-orange",
-  Postponed: "bg-hue-amber",
-  "Not reported": "bg-faint",
-  Upcoming: "bg-line",
+// Status colours. As a set they stay distinguishable for protan, deutan and
+// tritan colour vision (OKLab ΔE ≥ 10 between every pair). The light ones fall
+// under 3:1 on white, so every chart that uses them also labels its values.
+export const BUCKET_HEX: Record<Bucket, string> = {
+  Done: "#16733A",
+  Missed: "#FF6B6B",
+  Postponed: "#F7A93B",
+  "Not reported": "#A3ADBF",
+  Upcoming: "#DDE4EF",
 };
 
 export const BUCKET_LABEL: Record<Bucket, string> = {
@@ -22,206 +27,335 @@ export const BUCKET_LABEL: Record<Bucket, string> = {
   Upcoming: "Still to come",
 };
 
-export function Legend({ buckets = BUCKETS }: { buckets?: Bucket[] }) {
+// Completed against scheduled, as on the deck's weekly trend and coach charts.
+export const PAIR_HEX = { done: "#0A4FD0", planned: "#B9D3FF" };
+
+export function Legend({ items }: { items: { label: string; color: string }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-muted">
-      {buckets.map((b) => (
-        <li key={b} className="flex items-center gap-1.5">
-          <span className={`h-2.5 w-2.5 rounded-[2px] ${BUCKET_FILL[b]}`} />
-          {BUCKET_LABEL[b]}
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-muted">
+      {items.map((i) => (
+        <li key={i.label} className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[3px]" style={{ background: i.color }} />
+          {i.label}
         </li>
       ))}
     </ul>
   );
 }
 
+export const bucketLegend = (buckets: Bucket[] = BUCKETS) => buckets.map((b) => ({ label: BUCKET_LABEL[b], color: BUCKET_HEX[b] }));
+
 function ViewToggle({ table, onChange }: { table: boolean; onChange: (table: boolean) => void }) {
   return (
-    <button
-      onClick={() => onChange(!table)}
-      className="text-[12.5px] font-semibold text-accent underline-offset-2 hover:underline"
-    >
+    <button onClick={() => onChange(!table)} className="text-[13px] font-bold text-accent underline-offset-2 hover:underline">
       {table ? "Show as chart" : "Show as table"}
     </button>
   );
 }
 
 const niceMax = (n: number) => {
+  if (n <= 5) return 5;
   if (n <= 10) return 10;
-  const step = n <= 50 ? 10 : n <= 100 ? 25 : 50;
+  const step = n <= 40 ? 5 : n <= 100 ? 10 : n <= 250 ? 25 : 50;
   return Math.ceil(n / step) * step;
 };
 
-export interface WeekColumn {
-  week: number;
-  dates: string; // "2–7 Nov"
-  tally: Tally;
-  current: boolean;
+// ---------------- Donut ----------------
+export interface Segment {
+  label: string;
+  value: number;
+  color: string;
 }
 
-/** Sessions per teaching week, stacked by what happened. */
-export function WeeklyChart({ weeks }: { weeks: WeekColumn[] }) {
+/** A ring split into segments with 2px gaps; the centre holds the headline figure. */
+export function Donut({
+  segments,
+  center,
+  size = 176,
+  thickness = 24,
+  label,
+}: {
+  segments: Segment[];
+  center?: React.ReactNode;
+  size?: number;
+  thickness?: number;
+  label: string;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const total = segments.reduce((n, s) => n + s.value, 0);
+  const r = (size - thickness) / 2;
+  const c = 2 * Math.PI * r;
+  const shown = segments.filter((s) => s.value > 0);
+  const gap = shown.length > 1 ? 2 : 0;
+  let offset = 0;
+  const hovered = hover !== null ? shown[hover] : null;
+
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#EEF2F8" strokeWidth={thickness} />
+        {total > 0 &&
+          shown.map((s, i) => {
+            const len = (s.value / total) * c;
+            const dash = Math.max(0, len - gap);
+            const el = (
+              <circle
+                key={s.label}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill="none"
+                stroke={s.color}
+                strokeWidth={hover === i ? thickness + 4 : thickness}
+                strokeDasharray={`${dash} ${c - dash}`}
+                strokeDashoffset={-offset}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+                className="cursor-default transition-[stroke-width]"
+              >
+                <title>{`${s.label}: ${s.value} (${Math.round((s.value / total) * 100)}%)`}</title>
+              </circle>
+            );
+            offset += len;
+            return el;
+          })}
+      </svg>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+        {hovered ? (
+          <>
+            <span className="text-[1.75rem] font-black leading-none tabular-nums text-content">{hovered.value}</span>
+            <span className="mt-1 max-w-[70%] text-[12.5px] font-semibold leading-tight text-muted">{hovered.label}</span>
+          </>
+        ) : (
+          center
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The donut's key: colour, label, count and share, in text. */
+export function DonutKey({ segments, showZero = false }: { segments: Segment[]; showZero?: boolean }) {
+  const total = segments.reduce((n, s) => n + s.value, 0);
+  return (
+    <ul className="space-y-2.5">
+      {segments
+        .filter((s) => showZero || s.value > 0)
+        .map((s) => (
+          <li key={s.label} className="flex items-center gap-2.5 text-[15px]">
+            <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: s.color }} />
+            <span className="font-semibold text-content">{s.label}</span>
+            <span className="ml-auto pl-3 font-bold tabular-nums text-content">
+              {s.value}
+              <span className="ml-1.5 font-semibold text-muted">({total ? Math.round((s.value / total) * 100) : 0}%)</span>
+            </span>
+          </li>
+        ))}
+      {total === 0 && <li className="text-[14px] text-muted">Nothing to show yet.</li>}
+    </ul>
+  );
+}
+
+// ---------------- Grouped vertical bars ----------------
+export interface BarGroup {
+  label: string;
+  sub?: string;
+  values: number[];
+}
+
+/**
+ * Vertical bars, one cluster per group (a week, a class, a coach) and one bar
+ * per series, with the value on top of each bar.
+ */
+export function GroupedBars({
+  groups,
+  series,
+  height = 200,
+  yLabel,
+  tableHeading = "",
+}: {
+  groups: BarGroup[];
+  series: { label: string; color: string }[];
+  height?: number;
+  yLabel?: string;
+  tableHeading?: string;
+}) {
   const [table, setTable] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
-  const max = niceMax(Math.max(1, ...weeks.map((w) => w.tally.total)));
-  const ticks = [0, max / 2, max];
-  const PLOT = 168;
+  const max = niceMax(Math.max(1, ...groups.flatMap((g) => g.values)));
+  const ticks = [0, max / 4, max / 2, (3 * max) / 4, max].map((t) => Math.round(t));
+  // Narrower bars when there are many, so a small panel still fits them all.
+  const bars = groups.length * series.length;
+  const barW = bars > 10 ? 14 : bars > 6 ? 20 : series.length > 1 ? 26 : 40;
+  const TOP = 22; // room for the tallest bar's value label
+  const focus = hover !== null ? groups[hover] : null;
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Legend />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        {series.length > 1 ? <Legend items={series} /> : <span />}
         <ViewToggle table={table} onChange={setTable} />
       </div>
-
       {table ? (
-        <WeekTable weeks={weeks} />
+        <div className="scrollbar-thin overflow-x-auto">
+          <table className="w-full border-collapse text-[14px] tabular-nums">
+            <thead>
+              <tr className="border-b border-line text-left text-[13px] text-muted">
+                <th className="py-2 pr-3 font-semibold">{tableHeading}</th>
+                {series.map((s) => (
+                  <th key={s.label} className="px-2 py-2 text-right font-semibold">
+                    {s.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.label} className="border-b border-line/60">
+                  <td className="py-1.5 pr-3 text-content">
+                    {g.label} {g.sub && <span className="text-muted">{g.sub}</span>}
+                  </td>
+                  {g.values.map((v, i) => (
+                    <td key={i} className="px-2 py-1.5 text-right font-semibold">
+                      {v}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <>
-        <WeekReadout w={weeks[hover ?? Math.max(0, weeks.findIndex((x) => x.current))]} hovered={hover !== null} />
-        <div className="relative flex gap-2">
-          {/* y axis */}
-          <div className="relative w-7 shrink-0 font-mono text-[11px] tabular-nums text-faint" style={{ height: PLOT }}>
-            {ticks.map((t) => (
-              <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: PLOT - (t / max) * PLOT }}>
-                {t}
-              </span>
-            ))}
-          </div>
-          <div className="relative min-w-0 flex-1">
-            {/* gridlines */}
-            {ticks.map((t) => (
-              <div
-                key={t}
-                className="absolute inset-x-0 border-t border-line/70"
-                style={{ top: PLOT - (t / max) * PLOT }}
-              />
-            ))}
-            <div className="scrollbar-thin relative overflow-x-auto">
-              <div className="flex min-w-max items-end gap-1 sm:gap-2" style={{ height: PLOT + 34 }}>
-                {weeks.map((w, i) => (
-                  <button
-                    key={w.week}
-                    type="button"
-                    onMouseEnter={() => setHover(i)}
-                    onMouseLeave={() => setHover((h) => (h === i ? null : h))}
-                    onFocus={() => setHover(i)}
-                    onBlur={() => setHover((h) => (h === i ? null : h))}
-                    aria-label={`Week ${w.week}, ${w.dates}: ${BUCKETS.map((b) => `${w.tally[b]} ${BUCKET_LABEL[b].toLowerCase()}`).join(", ")}`}
-                    className="group relative flex h-full w-9 flex-col items-center justify-end rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-11"
-                  >
-                    <div
-                      className={`flex w-6 flex-col-reverse gap-[2px] transition-opacity ${hover !== null && hover !== i ? "opacity-60" : ""}`}
-                      style={{ height: (w.tally.total / max) * PLOT }}
-                    >
-                      {BUCKETS.filter((b) => w.tally[b] > 0).map((b, idx, shown) => (
-                        <div
-                          key={b}
-                          className={`${BUCKET_FILL[b]} w-full ${idx === shown.length - 1 ? "rounded-t-[4px]" : ""}`}
-                          style={{ flexGrow: w.tally[b], flexBasis: 0, minHeight: 2 }}
-                        />
-                      ))}
-                    </div>
-                    <span
-                      className={`mt-2 h-[26px] font-mono text-[11px] leading-[13px] tabular-nums ${w.current ? "font-bold text-content" : "text-faint"}`}
-                    >
-                      W{w.week}
-                      {w.current && <span className="block text-[10px] font-semibold text-accent">now</span>}
-                    </span>
-                  </button>
+          <div aria-live="polite" className="mb-2 min-h-[22px] text-[13px] text-muted">
+            {focus ? (
+              <>
+                <span className="font-bold text-content">
+                  {focus.label} {focus.sub}
+                </span>
+                {series.map((s, i) => (
+                  <span key={s.label} className="ml-3">
+                    {s.label}: <span className="font-bold tabular-nums text-content">{focus.values[i]}</span>
+                  </span>
                 ))}
+              </>
+            ) : (
+              "Hover or tap a bar for its numbers."
+            )}
+          </div>
+          <div className="flex gap-2">
+            {yLabel && (
+              <div className="flex w-4 items-center justify-center" style={{ height }}>
+                <span className="-rotate-90 whitespace-nowrap text-[12px] font-semibold text-muted">{yLabel}</span>
+              </div>
+            )}
+            <div className="relative w-7 shrink-0 text-[12px] tabular-nums text-muted" style={{ height, marginTop: TOP }}>
+              {ticks.map((t) => (
+                <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: height - (t / max) * height }}>
+                  {t}
+                </span>
+              ))}
+            </div>
+            <div className="relative min-w-0 flex-1">
+              {ticks.map((t) => (
+                <div key={t} className="absolute inset-x-0 border-t border-line/80" style={{ top: TOP + height - (t / max) * height }} />
+              ))}
+              <div className="scrollbar-thin relative overflow-x-auto">
+                <div className="flex min-w-max items-end justify-around gap-1" style={{ height: TOP + height + 44 }}>
+                  {groups.map((g, gi) => (
+                    <button
+                      key={g.label}
+                      type="button"
+                      onMouseEnter={() => setHover(gi)}
+                      onMouseLeave={() => setHover((h) => (h === gi ? null : h))}
+                      onFocus={() => setHover(gi)}
+                      onBlur={() => setHover((h) => (h === gi ? null : h))}
+                      aria-label={`${g.label} ${g.sub ?? ""}: ${series.map((s, i) => `${s.label} ${g.values[i]}`).join(", ")}`}
+                      className="flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-md px-0.5 outline-none focus-visible:ring-2 focus-visible:ring-klutch-blue"
+                    >
+                      <div className={`flex items-end gap-[3px] transition-opacity ${hover !== null && hover !== gi ? "opacity-55" : ""}`}>
+                        {g.values.map((v, i) => (
+                          <div key={i} className="flex flex-col items-center justify-end" style={{ width: barW }}>
+                            <span className="mb-1 text-[12.5px] font-bold tabular-nums text-content">{v}</span>
+                            <div
+                              className="w-full rounded-t-[5px]"
+                              style={{ height: Math.max(v ? 2 : 0, (v / max) * height), background: series[i].color }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <span className="mt-2 h-[34px] whitespace-nowrap text-center text-[13px] font-bold leading-tight text-content">
+                        {g.label}
+                        {g.sub && <span className="block text-[11.5px] font-medium text-muted">{g.sub}</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
-        </div>
         </>
       )}
     </div>
   );
 }
 
-// The hovered (or tapped, or focused) week's numbers, in one line above the
-// plot. It sits outside the scrolling area, so it's never clipped on phones.
-function WeekReadout({ w, hovered }: { w: WeekColumn | undefined; hovered: boolean }) {
-  if (!w) return null;
+// ---------------- Horizontal bars ----------------
+/** One bar per row on a shared scale, with the figure at the end. */
+export function HBars({
+  rows,
+  max,
+  color = "linear-gradient(90deg,#1D6CF0,#4F95FF)",
+  empty = "Nothing to show yet.",
+}: {
+  rows: { label: string; value: number; display?: string; sub?: string }[];
+  max?: number;
+  color?: string;
+  empty?: string;
+}) {
+  const top = max ?? Math.max(1, ...rows.map((r) => r.value));
+  if (!rows.length) return <p className="py-4 text-[14px] text-muted">{empty}</p>;
   return (
-    <div aria-live="polite" className="mb-3 flex min-h-[40px] flex-wrap items-center gap-x-4 gap-y-1 rounded-sm bg-elevated px-3 py-2">
-      <span className="text-[12.5px] font-semibold text-content">
-        Week {w.week} <span className="font-normal text-muted">{w.dates}</span>
-        {!hovered && w.current && <span className="ml-1.5 font-normal text-faint">(this week)</span>}
-      </span>
-      {BUCKETS.filter((b) => w.tally[b] > 0).map((b) => (
-        <span key={b} className="flex items-center gap-1.5 text-[12.5px] text-muted">
-          <span className={`h-[3px] w-3 rounded-full ${BUCKET_FILL[b]}`} />
-          <span className="font-mono font-semibold tabular-nums text-content">{w.tally[b]}</span>
-          {b === "Upcoming" ? "to come" : b.toLowerCase()}
-        </span>
+    <ul className="space-y-3.5">
+      {rows.map((r) => (
+        <li key={r.label} className="grid grid-cols-[minmax(5rem,auto)_1fr_auto] items-center gap-3">
+          <span className="text-[14.5px] font-semibold text-content">
+            {r.label}
+            {r.sub && <span className="block text-[12px] font-medium text-muted">{r.sub}</span>}
+          </span>
+          <div className="h-5 overflow-hidden rounded-[6px] bg-[#EEF2F8]">
+            <div className="h-full rounded-[6px]" style={{ width: `${Math.min(100, (r.value / top) * 100)}%`, background: color }} />
+          </div>
+          <span className="w-14 text-right text-[14.5px] font-bold tabular-nums text-content">{r.display ?? r.value}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-function WeekTable({ weeks }: { weeks: WeekColumn[] }) {
-  return (
-    <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full border-collapse text-[13px] tabular-nums">
-        <thead>
-          <tr className="border-b border-line text-left text-[12px] text-muted">
-            <th className="py-2 pr-3 font-semibold">Week</th>
-            {BUCKETS.map((b) => (
-              <th key={b} className="px-2 py-2 text-right font-semibold">
-                {b === "Upcoming" ? "To come" : b}
-              </th>
-            ))}
-            <th className="py-2 pl-2 text-right font-semibold">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((w) => (
-            <tr key={w.week} className="border-b border-line/60">
-              <td className="py-1.5 pr-3 text-content">
-                Week {w.week} <span className="text-faint">{w.dates}</span>
-              </td>
-              {BUCKETS.map((b) => (
-                <td key={b} className="px-2 py-1.5 text-right font-mono">
-                  {w.tally[b]}
-                </td>
-              ))}
-              <td className="py-1.5 pl-2 text-right font-mono font-semibold">{w.tally.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
+// ---------------- Stacked status bars ----------------
 export interface StackedRow {
   label: string;
   sub?: string;
   tally: Tally;
 }
 
-/**
- * One horizontal bar per row (a class, a sport, a coach), split by what
- * happened. Bars share one scale so longer rows really have more sessions.
- */
+/** One bar per row split by what happened, all on one scale. */
 export function StackedRows({ rows, buckets = BUCKETS }: { rows: StackedRow[]; buckets?: Bucket[] }) {
   const [table, setTable] = useState(false);
   const total = (r: StackedRow) => buckets.reduce((n, b) => n + r.tally[b], 0);
   const max = Math.max(1, ...rows.map(total));
-
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Legend buckets={buckets} />
+        <Legend items={bucketLegend(buckets)} />
         <ViewToggle table={table} onChange={setTable} />
       </div>
       {table ? (
         <div className="scrollbar-thin overflow-x-auto">
-          <table className="w-full border-collapse text-[13px] tabular-nums">
+          <table className="w-full border-collapse text-[14px] tabular-nums">
             <thead>
-              <tr className="border-b border-line text-left text-[12px] text-muted">
+              <tr className="border-b border-line text-left text-[13px] text-muted">
                 <th className="py-2 pr-3 font-semibold"> </th>
                 {buckets.map((b) => (
                   <th key={b} className="px-2 py-2 text-right font-semibold">
@@ -235,7 +369,7 @@ export function StackedRows({ rows, buckets = BUCKETS }: { rows: StackedRow[]; b
                 <tr key={r.label} className="border-b border-line/60">
                   <td className="py-1.5 pr-3 text-content">{r.label}</td>
                   {buckets.map((b) => (
-                    <td key={b} className="px-2 py-1.5 text-right font-mono">
+                    <td key={b} className="px-2 py-1.5 text-right font-semibold">
                       {r.tally[b]}
                     </td>
                   ))}
@@ -245,31 +379,30 @@ export function StackedRows({ rows, buckets = BUCKETS }: { rows: StackedRow[]; b
           </table>
         </div>
       ) : (
-        <ul className="space-y-3.5">
+        <ul className="space-y-4">
           {rows.map((r) => {
             const shown = buckets.filter((b) => r.tally[b] > 0);
-            const due = r.tally.due;
             return (
               <li key={r.label}>
-                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
-                  <span className="font-semibold text-content">
+                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[14px]">
+                  <span className="font-bold text-content">
                     {r.label}
-                    {r.sub && <span className="ml-2 font-normal text-faint">{r.sub}</span>}
+                    {r.sub && <span className="ml-2 font-medium text-muted">{r.sub}</span>}
                   </span>
-                  <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted">
-                    {due ? `${r.tally.Done} of ${due} due done` : `${total(r)} to come`}
+                  <span className="shrink-0 text-[13px] tabular-nums text-muted">
+                    {r.tally.due ? `${r.tally.Done} of ${r.tally.due} due done` : `${total(r)} to come`}
                   </span>
                 </div>
                 <div
-                  className="flex h-3 gap-[2px]"
+                  className="flex h-3.5 gap-[2px]"
                   style={{ width: `${(total(r) / max) * 100}%` }}
                   title={shown.map((b) => `${b}: ${r.tally[b]}`).join(", ")}
                 >
                   {shown.map((b, idx) => (
                     <div
                       key={b}
-                      className={`${BUCKET_FILL[b]} h-full ${idx === shown.length - 1 ? "rounded-r-[4px]" : ""}`}
-                      style={{ flexGrow: r.tally[b], flexBasis: 0, minWidth: 2 }}
+                      className={`h-full ${idx === 0 ? "rounded-l-[5px]" : ""} ${idx === shown.length - 1 ? "rounded-r-[5px]" : ""}`}
+                      style={{ flexGrow: r.tally[b], flexBasis: 0, minWidth: 2, background: BUCKET_HEX[b] }}
                     />
                   ))}
                 </div>
@@ -278,37 +411,6 @@ export function StackedRows({ rows, buckets = BUCKETS }: { rows: StackedRow[]; b
           })}
         </ul>
       )}
-    </div>
-  );
-}
-
-/** A single-series bar list (one colour), e.g. missed sessions by reason. */
-export function BarList({ rows, empty }: { rows: { label: string; sub?: string; value: number }[]; empty: string }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  if (!rows.length) return <p className="py-4 text-sm text-faint">{empty}</p>;
-  return (
-    <ul className="space-y-3">
-      {rows.map((r) => (
-        <li key={r.label}>
-          <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="text-content">
-              {r.label}
-              {r.sub && <span className="ml-2 text-faint">{r.sub}</span>}
-            </span>
-            <span className="font-mono text-[12px] font-semibold tabular-nums text-content">{r.value}</span>
-          </div>
-          <div className="h-2 rounded-r-[4px] bg-hue-blue" style={{ width: `${(r.value / max) * 100}%`, minWidth: 2 }} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A ratio against its whole: the fill on a lighter track of the same hue. */
-export function RateBar({ value, label }: { value: number | null; label: string }) {
-  return (
-    <div className="h-1.5 w-full rounded-full bg-hue-blue/15" role="img" aria-label={label}>
-      <div className="h-full rounded-full bg-hue-blue" style={{ width: `${value ?? 0}%` }} />
     </div>
   );
 }

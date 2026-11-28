@@ -1,14 +1,14 @@
 import type { Config } from "tailwindcss";
 
-// Tokens mirror www.klutchsportsedu.com's :root variables (field, ink, paper,
-// rule, cta, lime) so the dashboard and the marketing site share one brand.
+// Tokens follow the KLUTCH Dashboard design deck (November 2026): a navy
+// sidebar and header, white rounded cards on a cool light ground, and the
+// brand's orange, blue and lime from the logo swooshes.
 export default {
-  darkMode: "class",
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       colors: {
-        // Theme-aware surfaces + text — flip between light/dark via CSS vars (globals.css)
+        // Surfaces and text, as CSS variables (globals.css)
         bg: "rgb(var(--bg) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
         elevated: "rgb(var(--elevated) / <alpha-value>)",
@@ -17,55 +17,42 @@ export default {
         faint: "rgb(var(--faint) / <alpha-value>)",
         line: "rgb(var(--line) / <alpha-value>)",
 
-        // Text-safe semantic colors (contrast-checked per theme)
+        // Text-safe semantic colours (4.5:1 on white)
         accent: "rgb(var(--accent) / <alpha-value>)",
         good: "rgb(var(--good) / <alpha-value>)",
         warn: "rgb(var(--warn) / <alpha-value>)",
         bad: "rgb(var(--bad) / <alpha-value>)",
 
-        // Brand hues for fills (bars, markers, icons) — brighter on dark
+        // Fills for marks, icons and borders
         hue: {
           blue: "rgb(var(--hue-blue) / <alpha-value>)",
           orange: "rgb(var(--hue-orange) / <alpha-value>)",
           lime: "rgb(var(--hue-lime) / <alpha-value>)",
+          green: "rgb(var(--hue-green) / <alpha-value>)",
+          red: "rgb(var(--hue-red) / <alpha-value>)",
           amber: "rgb(var(--hue-amber) / <alpha-value>)",
+          purple: "rgb(var(--hue-purple) / <alpha-value>)",
         },
 
-        // Fixed brand colors — same in both themes
+        // Fixed brand colours from the deck
         klutch: {
-          field: "#123AD6",
-          "field-deep": "#0A2288",
-          "field-line": "#1E3F86",
-          ink: "#0B1228",
-          cta: "#CC3A11",
-          "cta-hover": "#B5300D",
-          lime: "#9FC516",
-          // on-dark variants, for fixed navy/blue surfaces (sidebar, report panels)
-          "blue-bright": "#4E7BFF",
-          "orange-bright": "#FF7043",
-          "lime-bright": "#C6E24A",
+          navy: "#011835", // header and sidebar
+          "navy-2": "#0B2550", // table headers, dark tiles
+          "navy-3": "#12306A",
+          blue: "#006CF6", // primary buttons, active nav
+          "blue-hover": "#0058D1",
+          orange: "#FF8900",
+          lime: "#B3F000",
         },
       },
-      // Brand geometry is square: 2px controls, 4px containers. The scale is
-      // compressed on purpose so every rounded-* in the app reads as the brand.
-      borderRadius: {
-        sm: "2px",
-        DEFAULT: "2px",
-        md: "3px",
-        lg: "4px",
-        xl: "4px",
-        "2xl": "4px",
-        "3xl": "6px",
-      },
       boxShadow: {
-        card: "0 1px 0 rgba(11, 18, 40, 0.04)",
-        "card-dark": "none",
-        modal: "0 24px 64px -16px rgba(4, 14, 52, 0.55)",
+        card: "0 1px 2px rgba(11, 37, 80, 0.06), 0 6px 18px -6px rgba(11, 37, 80, 0.10)",
+        modal: "0 24px 64px -16px rgba(1, 24, 53, 0.55)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+        display: ["var(--font-sans)", "system-ui", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       transitionTimingFunction: {
         brand: "cubic-bezier(.22,.61,.36,1)",

@@ -1,7 +1,18 @@
 // Maps snake_case Supabase rows to the camelCase app types in src/lib/types.ts.
 // Components only ever see the app shapes, never raw database rows.
 
-import type { Coach, CoachAttendance, School, Session, Sport, TimetableSlot } from "../types";
+import type {
+  AccessRequest,
+  AttendanceStatus,
+  Coach,
+  CoachAttendance,
+  EventCategory,
+  School,
+  SchoolEvent,
+  Session,
+  Sport,
+  TimetableSlot,
+} from "../types";
 import type { Database } from "./database.types";
 
 type Tables = Database["public"]["Tables"];
@@ -10,6 +21,8 @@ type CoachRow = Tables["coaches"]["Row"];
 type CoachAttendanceRow = Tables["coach_attendance"]["Row"];
 type SlotRow = Tables["timetable_slots"]["Row"];
 type SessionRow = Tables["pet_sessions"]["Row"];
+type EventRow = Tables["school_events"]["Row"];
+type RequestRow = Tables["access_requests"]["Row"];
 
 // Postgres returns "14:10:00"; the app works in "14:10".
 const hhmm = (time: string) => time.slice(0, 5);
@@ -20,6 +33,7 @@ export function mapSchool(row: SchoolRow): School {
     name: row.name,
     address: row.address,
     contactPerson: row.contact_person,
+    houses: row.houses,
   };
 }
 
@@ -30,6 +44,12 @@ export function mapCoach(row: CoachRow): Coach {
     phone: row.phone,
     assignedSchoolId: row.assigned_school_id,
     status: row.status,
+    sport: row.sport as Sport | null,
+    qualification: row.qualification,
+    experienceYears: row.experience_years,
+    specialisation: row.specialisation,
+    joiningDate: row.joining_date,
+    endDate: row.end_date,
   };
 }
 
@@ -38,7 +58,7 @@ export function mapCoachAttendance(row: CoachAttendanceRow): CoachAttendance {
     id: row.id,
     coachId: row.coach_id,
     date: row.date,
-    present: row.present,
+    status: row.status as AttendanceStatus,
   };
 }
 
@@ -81,5 +101,41 @@ export function mapSession(row: SessionRow): Session {
     actualDate: row.actual_date,
     remarks: row.remarks,
     reportedAt: row.reported_at,
+    studentsPresent: row.students_present,
+  };
+}
+
+export function mapEvent(row: EventRow): SchoolEvent {
+  return {
+    id: row.id,
+    schoolId: row.school_id,
+    category: row.category as EventCategory,
+    name: row.name,
+    sport: row.sport,
+    date: row.event_date,
+    endDate: row.end_date,
+    classes: row.classes,
+    gender: row.gender as SchoolEvent["gender"],
+    venue: row.venue,
+    participants: row.participants,
+    winner: row.winner,
+    runnerUp: row.runner_up,
+    result: row.result,
+    housePoints: (row.house_points ?? {}) as Record<string, number>,
+    notes: row.notes,
+  };
+}
+
+export function mapRequest(row: RequestRow): AccessRequest {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    schoolName: row.school_name,
+    status: row.status as AccessRequest["status"],
+    role: row.role,
+    note: row.note,
+    reviewedAt: row.reviewed_at,
+    createdAt: row.created_at,
   };
 }
