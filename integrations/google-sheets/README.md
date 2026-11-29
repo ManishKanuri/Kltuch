@@ -1,30 +1,68 @@
-# Google Sheet that updates itself
+# The session sheet and the dashboard, kept in step
 
-The dashboard keeps a set of **Live** tabs in a Google Sheet up to date:
-Sessions, Weekly Summary, Class Summary, Coach Attendance, Coaches, and
-Tournaments & Events, plus a Live Sync Status tab. Every change in the dashboard
-refreshes them within a few seconds; a 15-minute timer re-syncs as a safety net.
-The script only writes tabs whose names start with "Live", so your own tabs and
-formulas are safe. Point formulas at the Live tabs if you want your existing
-layout to fill itself in.
+The KLUTCH session sheet in Google Sheets and the dashboard hold the same
+sessions, and either can be edited:
 
-The Live Sessions tab includes KLUTCH's internal remarks, so share the sheet
-with the KLUTCH team only, not the school.
+- **Change or add a row in the sheet's Session Management tab** and the
+  dashboard follows within a few seconds.
+- **Record or change a session in the dashboard** and its row in the sheet
+  follows within a few seconds.
+
+The tab keeps its columns: DATE, CLASS, SECTION, SPORT TAUGHT,
+DRILLS/ACTIVITY, COACH 1, COACH 2, SESSION STATUS, REMARKS. The script adds two
+hidden columns: SESSION ID, which links each row to its session, and SYNC.
+Leave both alone.
+
+## Working in the sheet
+
+- **New session:** add a row with at least DATE, CLASS, SECTION and SPORT
+  TAUGHT. Until those four are filled, the row waits and the dashboard doesn't
+  see it.
+- **Record a session:** set SESSION STATUS to Done, Not Done, Cancelled,
+  Postponed or Holiday. Blank means not recorded yet. A holiday never counts as
+  missed.
+- **REMARKS:** for a cancelled, not-done or postponed session this is the
+  reason, which the school sees as "why". Keep it under 80 characters. For
+  any other session it is a remark.
+- **Delete a session:** delete its row, or clear it. If more than about one in
+  ten sessions vanish at once, the dashboard keeps them and puts them back in
+  the sheet, in case it was an accident.
+- **Sort:** select the whole sheet first (click the corner box), then use
+  Data > Sort range. If only some columns are sorted, rows get scrambled.
+  The dashboard notices, keeps its sessions as they were, and puts them back.
+- **Coaches** must exist in the dashboard (Coach Management) before their name
+  is used. New coaches, statuses and activities from the dashboard are added
+  to the Dropdown Options tab automatically.
+- **A row the dashboard can't read** stays as you typed it, turns pink and gets
+  a note saying why. Examples are an unknown coach, a sport the dashboard
+  doesn't have (such as Cricket), or a date outside the programme. Fix it and
+  it syncs. The **Live Sync Status** tab lists every such row.
+
+The script also writes summary tabs whose names start with "Live": Weekly
+Summary, Class Summary, Coach Attendance, Coaches, and Tournaments & Events.
+It never touches your other tabs.
+
+The sheet holds KLUTCH's remarks and coach details, so share it with the KLUTCH
+team only. Don't give the school, or "anyone with the link", access.
 
 ## How it works
 
-1. The dashboard's database pings the sheet's script after any change to
-   sessions, attendance, coaches or events (`private.ping_sheet` in
-   `supabase/migrations/20261127203000_dashboard_v2.sql`).
-2. The script fetches `https://kltuch.vercel.app/api/sheet-export` with a token
-   and rewrites the Live tabs.
+1. An edit in the sheet runs the script (an "on edit" trigger). The script
+   sends the rows that changed to `https://kltuch.vercel.app/api/sheet-import`.
+2. It then fetches every session from `https://kltuch.vercel.app/api/sheet-export`
+   and updates the rows that differ, adds new ones and removes deleted ones.
+3. A change in the dashboard pings the script, which runs the same sync. This
+   comes from `private.ping_sheet` in the database. A 15-minute timer also
+   syncs as a safety net.
+
+Both addresses answer only requests carrying the sheet's token.
 
 ## Set it up (about 10 minutes, once)
 
-1. Open (or create) the Google Sheet. **Extensions > Apps Script**.
+1. Open the session sheet. **Extensions > Apps Script**.
 2. Replace the editor's contents with `KlutchSync.gs` from this folder. Save.
 3. **Project Settings** (gear icon) **> Script properties > Add script property**,
-   three times. Get the values by running, in the dashboard's folder:
+   three times. Get the values by running this in the dashboard's folder:
 
    ```bash
    set -a && source .env.local && set +a && npx tsx scripts/connect-sheet.ts
@@ -37,8 +75,9 @@ with the KLUTCH team only, not the school.
    | `WEBHOOK_SECRET` | printed by the command |
 
 4. Back in the editor, choose the `setup` function and press **Run**. Google asks
-   for permission (the script reads the dashboard and edits this sheet). The
-   Live tabs appear.
+   for permission: the script calls the dashboard and edits this sheet. The
+   first sync links every row to its session. The sheet's sessions are already
+   in the dashboard, so nothing is doubled.
 5. **Deploy > New deployment > Web app**. Execute as **Me**, who has access
    **Anyone**. Deploy and copy the web app URL (ending in `/exec`).
 6. Connect the dashboard to it:
@@ -47,10 +86,11 @@ with the KLUTCH team only, not the school.
    set -a && source .env.local && set +a && npx tsx scripts/connect-sheet.ts "https://script.google.com/macros/s/…/exec"
    ```
 
-Steps 1–4 already give a sheet that refreshes every 15 minutes; steps 5–6 make
-it refresh within seconds of each change.
+Steps 1–4 already give two-way sync: edits in the sheet go across at once, and
+dashboard changes arrive within 15 minutes. Steps 5–6 make dashboard changes
+arrive within seconds.
 
-`SHEETS_EXPORT_TOKEN` must also be set in Vercel (Production) for the export
-to answer. To stop the instant updates: `npx tsx scripts/connect-sheet.ts --off`.
-To change the token, set a new `SHEETS_EXPORT_TOKEN` in `.env.local` and Vercel,
-then update `EXPORT_TOKEN` in the sheet.
+`SHEETS_EXPORT_TOKEN` must be set in Vercel (Production). To stop the instant
+updates from the dashboard: `npx tsx scripts/connect-sheet.ts --off`. To change
+the token, set a new `SHEETS_EXPORT_TOKEN` in `.env.local` and Vercel, then
+update `EXPORT_TOKEN` in the sheet.

@@ -19,27 +19,48 @@ export interface NavItem {
   key: ModuleKey;
   label: string;
   icon: IconName;
+  /** Pages shown as tabs under this menu item; the first is the item's own page. */
+  tabs?: { key: ModuleKey; label: string }[];
 }
 
 // Groups are separated by a gap in the sidebar, as in the deck.
 export type NavGroup = NavItem[];
 
-// Admins see and change everything: the programme's analytics first, then
-// the day-to-day operations.
+// Admins see and change everything. The menu follows the deck's five entries;
+// the admin's other pages sit as tabs inside them.
 const ADMIN_NAV: NavGroup[] = [
   [
-    { key: "dashboard", label: "Dashboard", icon: "home" },
-    { key: "tracking", label: "Session Tracking", icon: "grid" },
-    { key: "classes", label: "Class Analytics", icon: "analytics" },
-    { key: "coach-info", label: "Coaches Information", icon: "users" },
-    { key: "tournaments", label: "Tournaments", icon: "trophy" },
+    {
+      key: "dashboard",
+      label: "Dashboard",
+      icon: "home",
+      tabs: [
+        { key: "dashboard", label: "Programme overview" },
+        { key: "classes", label: "Class analytics" },
+      ],
+    },
+    {
+      key: "tracking",
+      label: "Session Tracking",
+      icon: "grid",
+      tabs: [
+        { key: "tracking", label: "Session tracking" },
+        { key: "sessions", label: "Session management" },
+      ],
+    },
+    {
+      key: "coach-info",
+      label: "Coach Management",
+      icon: "coaches",
+      tabs: [
+        { key: "coach-info", label: "Coaches" },
+        { key: "attendance", label: "Attendance" },
+        { key: "coach-analytics", label: "Coach analytics" },
+        { key: "onboarding", label: "Onboarding" },
+      ],
+    },
     { key: "curriculum", label: "Curriculum", icon: "list" },
-  ],
-  [
-    { key: "sessions", label: "Session Management", icon: "clipboard" },
-    { key: "attendance", label: "Coach Attendance", icon: "calendar" },
-    { key: "coach-analytics", label: "Coach Analytics", icon: "analytics" },
-    { key: "onboarding", label: "Coach Onboarding", icon: "user-plus" },
+    { key: "tournaments", label: "Tournaments & Events", icon: "trophy" },
   ],
   // Accounts only matter once sign-in is back on.
   ...(OPEN_ACCESS ? [] : [[{ key: "team-access" as const, label: "User Management", icon: "users" as const }]]),
@@ -68,7 +89,11 @@ const COACH_NAV: NavGroup[] = [
 
 export const NAV: Record<Role, NavGroup[]> = { admin: ADMIN_NAV, school: SCHOOL_NAV, coach: COACH_NAV };
 
-export const canOpen = (role: Role, m: ModuleKey) => NAV[role].some((group) => group.some((item) => item.key === m));
+/** The menu item a page belongs to: its own entry, or the entry whose tabs hold it. */
+export const navItemFor = (role: Role, m: ModuleKey): NavItem | undefined =>
+  NAV[role].flat().find((item) => item.key === m || item.tabs?.some((t) => t.key === m));
+
+export const canOpen = (role: Role, m: ModuleKey) => !!navItemFor(role, m);
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: "Admin",

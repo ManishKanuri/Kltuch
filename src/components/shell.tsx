@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, type StartupStatus } from "@/lib/store";
-import { NAV, ROLE_LABEL, canOpen, type ModuleKey } from "@/lib/nav";
+import { NAV, ROLE_LABEL, canOpen, navItemFor, type ModuleKey, type NavItem } from "@/lib/nav";
 import { PROGRAMME } from "@/lib/programme";
 import { attentionItems } from "@/lib/attention";
 import { todayISO } from "@/lib/dates";
@@ -60,6 +60,7 @@ export default function Shell() {
 
   // A view switch can leave the last page open for a role that can't see it.
   const shown = canOpen(role, active) ? active : "dashboard";
+  const item = navItemFor(role, shown);
   const go = (m: ModuleKey) => {
     setActive(m);
     setSidebarOpen(false);
@@ -73,8 +74,11 @@ export default function Shell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenu={() => setSidebarOpen((v) => !v)} onGo={go} />
-        <main key={`${role}-${shown}`} className="animate-fade-up min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <ModuleView m={shown} role={role} />
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {item?.tabs && <PageTabs item={item} active={shown} onGo={go} />}
+          <div key={`${role}-${shown}`} className="animate-fade-up">
+            <ModuleView m={shown} role={role} />
+          </div>
         </main>
         <footer className="flex flex-wrap items-center justify-between gap-2 px-4 pb-5 text-[12.5px] text-muted sm:px-6 lg:px-8">
           <span>
@@ -93,13 +97,13 @@ export default function Shell() {
 function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; onGo: (m: ModuleKey) => void; open: boolean }) {
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col overflow-hidden bg-klutch-navy text-white transition-transform duration-300 ease-brand-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 flex w-[17rem] flex-col overflow-hidden bg-klutch-navy text-white transition-transform duration-300 ease-brand-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      <div className="px-6 pb-4 pt-5">
-        <Image src="/brand/logo-k.png" alt="KLUTCH SportsEd" width={84} height={90} priority className="h-[90px] w-auto" />
-        <div className="mt-2 text-[14.5px] font-extrabold tracking-[0.01em]">
+      <div className="px-4 pb-5 pt-5">
+        <Image src="/brand/logo-k.png" alt="KLUTCH SportsEd" width={84} height={90} priority className="ml-[4.25rem] h-[104px] w-auto" />
+        <div className="mt-2.5 text-center text-[15.5px] font-extrabold tracking-[0.005em]">
           <span className="text-klutch-orange">SPORTS</span>
           <span className="text-white">.</span>
           <span className="text-[#2F86FF]">STRUCTURE</span>
@@ -107,31 +111,26 @@ function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; 
           <span className="text-klutch-lime">SCIENCE</span>
         </div>
       </div>
-      <div className="mx-6 border-t border-white/15" />
+      <div className="mx-6 border-t border-white/30" />
 
-      <nav aria-label="Main" className="scrollbar-thin relative z-10 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <nav aria-label="Main" className="scrollbar-thin relative z-10 shrink overflow-y-auto px-4 pb-4 pt-4">
         {NAV[role].map((group, gi) => (
           <ul key={gi} className={gi ? "mt-6" : ""}>
             {group.map((item) => {
-              const isActive = active === item.key;
-              // Admins get the deck's blue pill; the school and coach views its
-              // orange marker, so an admin previewing them can tell at a glance.
-              const style =
-                role === "admin"
-                  ? isActive
-                    ? "bg-klutch-blue font-bold text-white"
-                    : "text-white/90 hover:bg-white/[0.07]"
-                  : isActive
-                    ? "bg-white/[0.08] font-bold text-white before:absolute before:-left-4 before:top-1 before:h-[calc(100%-0.5rem)] before:w-1.5 before:rounded-r-md before:bg-klutch-orange"
-                    : "text-white/90 hover:bg-white/[0.07]";
+              // The open page's entry gets the deck's orange marker.
+              const isActive = navItemFor(role, active)?.key === item.key;
               return (
-                <li key={item.key} className="mb-1">
+                <li key={item.key} className="mb-1.5">
                   <button
                     onClick={() => onGo(item.key)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`relative flex w-full items-center gap-3.5 rounded-lg px-3 py-2.5 text-left text-[16px] transition-colors ${style}`}
+                    className={`relative flex w-full items-center gap-4 rounded-lg py-3 pl-7 pr-2 text-left text-[17.5px] leading-snug transition-colors ${
+                      isActive
+                        ? "font-bold text-white before:absolute before:bottom-1 before:left-0 before:top-1 before:w-[7px] before:rounded-[3px] before:bg-klutch-orange"
+                        : "text-white/90 hover:bg-white/[0.06] hover:text-white"
+                    }`}
                   >
-                    <Icon name={item.icon} size={22} strokeWidth={1.7} className="shrink-0" />
+                    <Icon name={item.icon} size={23} strokeWidth={1.6} className="shrink-0" />
                     {item.label}
                   </button>
                 </li>
@@ -140,7 +139,9 @@ function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; 
           </ul>
         ))}
       </nav>
+      <div className="mx-6 border-t border-white/30" />
 
+      <div className="flex-1" />
       <SidebarArt />
     </aside>
   );
@@ -150,16 +151,58 @@ function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; 
 // and hidden on short screens so the menu keeps its room.
 function SidebarArt() {
   return (
-    <div aria-hidden className="pointer-events-none relative h-44 shrink-0 [@media(max-height:760px)]:hidden">
-      <svg className="absolute bottom-0 right-0 h-full w-full" viewBox="0 0 272 176" preserveAspectRatio="none">
-        <path d="M120 176 C 190 150, 240 90, 272 20 L 272 40 C 245 105, 200 160, 150 176 Z" fill="#B3F000" />
-        <path d="M160 176 C 215 150, 250 105, 272 62 L 272 84 C 252 125, 225 160, 190 176 Z" fill="#006CF6" />
-        <path d="M196 176 C 235 156, 258 128, 272 104 L 272 122 C 260 145, 242 164, 220 176 Z" fill="#FF8900" />
+    <div aria-hidden className="pointer-events-none relative h-60 shrink-0 [@media(max-height:720px)]:hidden">
+      <svg className="absolute bottom-0 right-0 h-full w-full" viewBox="0 0 272 240" preserveAspectRatio="none">
+        <path d="M0 226 C 90 214, 200 150, 272 60 L 272 82 C 205 170, 100 236, 0 240 Z" fill="#B3F000" />
+        <path d="M70 240 C 160 212, 232 150, 272 96 L 272 124 C 236 175, 172 226, 108 240 Z" fill="#006CF6" />
+        <path d="M128 240 C 196 212, 246 170, 272 136 L 272 160 C 248 192, 206 226, 160 240 Z" fill="#FF8900" />
       </svg>
-      <img src="/brand/athlete-orange.svg" alt="" className="absolute bottom-1 left-4 h-24 w-auto" />
-      <img src="/brand/athlete-blue.svg" alt="" className="absolute bottom-6 left-[5.5rem] h-24 w-auto" />
-      <img src="/brand/athlete-lime.svg" alt="" className="absolute bottom-16 left-[9.5rem] h-24 w-auto" />
+      <img src="/brand/athlete-orange.svg" alt="" className="absolute bottom-6 left-3 h-[7.5rem] w-auto" />
+      <img src="/brand/athlete-blue.svg" alt="" className="absolute bottom-[4.5rem] left-[6.5rem] h-28 w-auto" />
+      <img src="/brand/athlete-lime.svg" alt="" className="absolute bottom-[9.5rem] left-[10.5rem] h-28 w-auto" />
     </div>
+  );
+}
+
+// The admin's pages that sit under one menu entry, as tabs along the top.
+function PageTabs({ item, active, onGo }: { item: NavItem; active: ModuleKey; onGo: (m: ModuleKey) => void }) {
+  return (
+    <div role="tablist" aria-label={item.label} className="-mt-1 mb-6 flex gap-1 overflow-x-auto border-b border-line">
+      {item.tabs!.map((t) => {
+        const on = t.key === active;
+        return (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={on}
+            onClick={() => onGo(t.key)}
+            className={`relative shrink-0 px-4 pb-3 pt-2 text-[15.5px] font-bold transition-colors ${
+              on
+                ? "text-content after:absolute after:inset-x-3 after:-bottom-px after:h-[3px] after:rounded-full after:bg-klutch-orange"
+                : "text-muted hover:text-content"
+            }`}
+          >
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// The deck's three brand bands sweeping up through the header.
+function HeaderSwoosh() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 300 88"
+      preserveAspectRatio="xMinYMax slice"
+      className="pointer-events-none absolute bottom-0 right-[25%] hidden h-full w-[19rem] md:block"
+    >
+      <path d="M2 88 C 26 52, 62 20, 112 0" fill="none" stroke="#FF8A00" strokeWidth="15" />
+      <path d="M30 88 C 56 52, 94 20, 148 0" fill="none" stroke="#0A6CF5" strokeWidth="17" />
+      <path d="M76 88 C 108 50, 168 16, 292 0" fill="none" stroke="#B6F000" strokeWidth="24" />
+    </svg>
   );
 }
 
@@ -175,21 +218,16 @@ function Header({ onMenu, onGo }: { onMenu: () => void; onGo: (m: ModuleKey) => 
   );
 
   return (
-    <header className="sticky top-0 z-20 flex h-[76px] items-center gap-3 overflow-hidden bg-klutch-navy px-4 text-white sm:px-6 lg:px-8">
-      <img
-        src="/brand/swoosh.svg"
-        alt=""
-        aria-hidden
-        className="pointer-events-none absolute -top-2 right-[12%] hidden h-[110%] w-auto md:block lg:right-[16%]"
-      />
+    <header className="sticky top-0 z-20 flex h-[76px] items-center gap-3 overflow-hidden bg-klutch-navy px-4 text-white sm:px-6 lg:h-[88px] lg:px-8">
+      <HeaderSwoosh />
       <button onClick={onMenu} className="relative rounded-lg p-2 text-white hover:bg-white/10 lg:hidden" aria-label="Open the menu">
         <Icon name="menu" size={24} />
       </button>
-      <div className="relative min-w-0 flex-1 truncate text-[1.5rem] font-black tracking-[-0.01em] sm:text-[1.875rem]">KLUTCH SportsEd</div>
+      <div className="relative min-w-0 flex-1 truncate text-[1.6rem] font-extrabold tracking-[-0.005em] sm:text-[2rem] lg:text-[2.4rem]">KLUTCH SportsEd</div>
 
       <div className="relative flex items-center gap-2 sm:gap-4">
         {role === "admin" && <Bell items={items} onGo={onGo} />}
-        <span className="hidden h-10 w-px bg-white/25 sm:block" />
+        <span className="hidden h-12 w-px bg-white/70 sm:block" />
         <AccountMenu
           who={who}
           openAccess={openAccess}
@@ -243,7 +281,7 @@ function Bell({ items, onGo }: { items: ReturnType<typeof attentionItems>; onGo:
         )}
       </button>
       {open && (
-        <div className="fixed right-4 top-[72px] z-50 w-[22rem] max-w-[calc(100vw-2rem)] rounded-2xl bg-surface p-2 text-content shadow-modal">
+        <div className="fixed right-4 top-[72px] z-50 w-[22rem] lg:top-[84px] max-w-[calc(100vw-2rem)] rounded-2xl bg-surface p-2 text-content shadow-modal">
           <div className="px-3 pb-1 pt-2 text-[15px] font-extrabold">Needs attention</div>
           {items.length === 0 && <p className="px-3 py-3 text-[14px] text-muted">Nothing waiting. Every due session is recorded.</p>}
           {items.map((i) => (
@@ -288,18 +326,20 @@ function AccountMenu({
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-full bg-white/[0.08] py-1 pl-1 pr-4 hover:bg-white/[0.14]"
+        className="flex items-center gap-1.5 rounded-full bg-white/[0.07] py-1 pl-1 pr-1.5 hover:bg-white/[0.13]"
       >
-        <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-klutch-navy-2">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden fill="currentColor">
-            <circle cx="12" cy="8" r="4.2" />
-            <path d="M4 20.5c0-4.2 3.6-7 8-7s8 2.8 8 7z" />
-          </svg>
+        <span className="flex h-[50px] w-[50px] items-center justify-center rounded-full border-[2.5px] border-white bg-klutch-navy">
+          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white text-klutch-navy">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden fill="currentColor">
+              <circle cx="12" cy="8" r="4.2" />
+              <path d="M4 20.5c0-4.2 3.6-7 8-7s8 2.8 8 7z" />
+            </svg>
+          </span>
         </span>
-        <span className="hidden max-w-[11rem] truncate text-[16px] font-semibold sm:block">{who}</span>
+        <span className="hidden max-w-[11rem] truncate rounded-full bg-[#0A2147] px-4 py-1.5 text-[16.5px] font-bold sm:block">{who}</span>
       </button>
       {open && (
-        <div className="fixed right-4 top-[72px] z-50 w-64 rounded-2xl bg-surface p-2 text-content shadow-modal">
+        <div className="fixed right-4 top-[72px] z-50 w-64 lg:top-[84px] rounded-2xl bg-surface p-2 text-content shadow-modal">
           <div className="px-3 pb-2 pt-2 text-[13px] text-muted">
             Viewing as <span className="font-bold text-content">{who}</span>
           </div>

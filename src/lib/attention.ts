@@ -1,7 +1,6 @@
 // What needs an admin's attention, for the header bell and the dashboard.
 
-import { shortDay } from "./dates";
-import { PROGRAMME } from "./programme";
+import { addDays, shortDay } from "./dates";
 import type { ModuleKey } from "./nav";
 import type { Session } from "./types";
 
@@ -34,19 +33,19 @@ export function attentionItems(
     items.push({
       key: "overdue",
       title: `${overdue.length} past session${overdue.length === 1 ? "" : "s"} not recorded`,
-      body: "They count as not delivered until an admin records what happened.",
+      body: "They count as not delivered until they're recorded here or in the session sheet.",
       go: "sessions",
     });
   }
 
   const upcoming = sessions.filter((s) => s.date >= today && s.status === "Not reported");
-  const noCoach = upcoming.filter((s) => !s.coachId);
+  const noCoach = upcoming.filter((s) => !s.coachId && !s.assistantCoachId);
   if (noCoach.length) {
     items.push({
       key: "no-coach",
       title: `${noCoach.length} upcoming session${noCoach.length === 1 ? " has" : "s have"} no coach`,
-      body: "Give each sport a coach on Coach Onboarding, then assign by sport.",
-      go: "onboarding",
+      body: "Set Coach 1 and Coach 2 in Session Management or the session sheet.",
+      go: "sessions",
     });
   }
 
@@ -55,17 +54,20 @@ export function attentionItems(
     items.push({
       key: "no-sport",
       title: `${noSport.length} upcoming session${noSport.length === 1 ? " needs" : "s need"} a sport`,
-      body: "A mixed group whose classes play different sports this block. Pick the sport in Session Management.",
+      body: "Pick the sport in Session Management or the session sheet.",
       go: "sessions",
     });
   }
 
-  // One coach in two places at once.
+  // One coach in two places at once (only sessions with a set period can clash).
   const slots = new Map<string, Session[]>();
   for (const s of upcoming) {
-    if (!s.coachId) continue;
-    const key = `${s.coachId}|${s.date}|${s.period}`;
-    slots.set(key, [...(slots.get(key) ?? []), s]);
+    if (!s.period) continue;
+    for (const coachId of [s.coachId, s.assistantCoachId]) {
+      if (!coachId) continue;
+      const key = `${coachId}|${s.date}|${s.period}`;
+      slots.set(key, [...(slots.get(key) ?? []), s]);
+    }
   }
   const clashes = [...slots.values()].filter((list) => list.length > 1);
   if (clashes.length) {
@@ -73,16 +75,18 @@ export function attentionItems(
     items.push({
       key: "clash",
       title: `${clashes.length} double-booked period${clashes.length === 1 ? "" : "s"}`,
-      body: `${coachName(first[0].coachId)} has ${first.map((s) => s.groupLabel).join(" and ")} at the same time on ${shortDay(first[0].date)}.`,
+      body: `${coachName([...slots].find(([, list]) => list === first)![0].split("|")[0])} has ${first.map((s) => s.groupLabel).join(" and ")} at the same time on ${shortDay(first[0].date)}.`,
       go: "sessions",
     });
   }
 
-  if (sessions.length && !sessions.some((s) => s.date > PROGRAMME.firstLoadEnd)) {
+  // The plan runs out within a week.
+  const lastDate = sessions.reduce((last, s) => (s.date > last ? s.date : last), "");
+  if (lastDate && lastDate < addDays(today, 7)) {
     items.push({
       key: "later-weeks",
-      title: `Sessions are loaded up to ${shortDay(PROGRAMME.firstLoadEnd)}`,
-      body: "Add the later weeks from Session Management once the school confirms its calendar.",
+      title: `Sessions are planned up to ${shortDay(lastDate)}`,
+      body: "Add the next weeks in the session sheet once they're planned.",
       go: "sessions",
     });
   }

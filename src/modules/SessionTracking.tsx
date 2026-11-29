@@ -11,7 +11,7 @@ import { PROGRAMME, sectionOf, teachingWeek } from "@/lib/programme";
 import type { Session } from "@/lib/types";
 import { BUCKET_HEX, Donut, DonutKey, GroupedBars } from "@/components/charts";
 import { Icon } from "@/components/icons";
-import { RecordDialog, SessionDetails, SessionStatusPill } from "@/components/session";
+import { RecordDialog, SessionDetails, SessionStatusPill, coachesLabel } from "@/components/session";
 import {
   Card,
   Empty,
@@ -71,11 +71,11 @@ export default function SessionTracking() {
         case "sport":
           return s.sport ?? "~";
         case "coach":
-          return coachName(s.coachId);
+          return coachesLabel(s, coachName, "~");
         case "status":
           return statusLabel(s, today);
         default:
-          return `${s.date} ${s.startTime}`;
+          return `${s.date} ${String(s.period ?? 99).padStart(2, "0")} ${String(s.grade ?? 99).padStart(2, "0")}${s.groupLabel}`;
       }
     };
     const list = [...shown].sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }) || a.date.localeCompare(b.date));
@@ -145,7 +145,7 @@ export default function SessionTracking() {
               {shown.length} records
             </span>
           </div>
-          <SearchInput value={filter.q} onChange={(v) => set("q", v)} placeholder="Search by class, section, lesson…" label="Search sessions" />
+          <SearchInput value={filter.q} onChange={(v) => set("q", v)} placeholder="Search by class, activity, coach…" label="Search sessions" />
         </div>
         <div className="px-5">
           <Table>
@@ -171,8 +171,8 @@ export default function SessionTracking() {
                   <Td>
                     <SportLabel sport={s.sport} />
                   </Td>
-                  <Td className="max-w-[18rem] truncate">{s.lesson ?? <span className="text-muted">To confirm</span>}</Td>
-                  <Td className={`font-semibold ${s.coachId ? "" : "text-muted"}`}>{coachName(s.coachId)}</Td>
+                  <Td className="max-w-[18rem] truncate">{s.activity ?? s.lesson ?? <span className="text-muted">Not recorded</span>}</Td>
+                  <Td className={`font-semibold ${s.coachId || s.assistantCoachId ? "" : "text-muted"}`}>{coachesLabel(s, coachName)}</Td>
                   <Td align="center">
                     <DoneMark s={s} today={today} />
                   </Td>

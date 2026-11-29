@@ -40,7 +40,7 @@ export default function ClassAnalytics() {
           cls: sessionClass(list[0]),
           tally: t,
           sport: current?.sport ?? null,
-          coach: current?.coachId ?? null,
+          coach: current?.coachId ?? current?.assistantCoachId ?? null,
           last: last?.date ?? null,
           avgStudents: counts.length ? Math.round(counts.reduce((n, s) => n + (s.studentsPresent ?? 0), 0) / counts.length) : null,
         };

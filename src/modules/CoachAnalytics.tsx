@@ -31,7 +31,7 @@ import {
   Tr,
 } from "@/components/ui";
 import { RatePill } from "./Dashboard";
-import { ALL, byClass, exportXlsx, sessionClass, statusSegments, weekDates } from "./shared";
+import { ALL, byClass, exportXlsx, sessionClass, statusSegments, takes, weekDates } from "./shared";
 
 interface CoachNumbers {
   coach: Coach;
@@ -47,7 +47,7 @@ interface CoachNumbers {
 }
 
 function numbersFor(coach: Coach, sessions: Session[], attendance: CoachAttendance[], today: string, inPeriod: (d: string) => boolean): CoachNumbers {
-  const mine = sessions.filter((s) => s.coachId === coach.id && inPeriod(s.date));
+  const mine = sessions.filter((s) => takes(s, coach.id) && inPeriod(s.date));
   const t = tally(mine, today);
   const workingDays = new Set(mine.filter((s) => s.date <= today).map((s) => s.date)).size;
   const marks = attendance.filter((a) => a.coachId === coach.id && inPeriod(a.date));

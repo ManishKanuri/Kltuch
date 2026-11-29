@@ -23,6 +23,7 @@ export const STATUS_PILL_VALUE: Record<string, string> = {
   Upcoming: "Upcoming",
   Cancelled: "Cancelled",
   Postponed: "Postponed",
+  Holiday: "Holiday",
 };
 
 // ---------------- Filters ----------------
@@ -56,10 +57,11 @@ export function applyFilter(sessions: Session[], f: SessionFilter, today: string
       (f.cls === ALL || sessionClass(s) === f.cls) &&
       (f.section === ALL || sectionOf(s.groupLabel) === f.section) &&
       (f.sport === ALL || (s.sport ?? "none") === f.sport) &&
-      (f.coach === ALL || (s.coachId ?? "none") === f.coach) &&
+      (f.coach === ALL ||
+        (f.coach === "none" ? !s.coachId && !s.assistantCoachId : s.coachId === f.coach || s.assistantCoachId === f.coach)) &&
       (f.status === ALL || statusLabel(s, today) === f.status) &&
       (!q ||
-        [s.groupLabel, sessionClass(s), s.sport ?? "", s.lesson ?? "", s.curriculumCode ?? "", coachName(s.coachId)]
+        [s.groupLabel, sessionClass(s), s.sport ?? "", s.activity ?? "", s.lesson ?? "", s.curriculumCode ?? "", coachName(s.coachId), coachName(s.assistantCoachId)]
           .join(" ")
           .toLowerCase()
           .includes(q))
@@ -84,13 +86,23 @@ export function useFilterOptions(sessions: Session[], coaches: Coach[], cls: str
         ...coaches.map((c) => ({ value: c.id, label: c.name })),
         { value: "none", label: "No coach" },
       ],
-      statuses: [ALL, "Completed", "Postponed", "Cancelled", "Not done", "Not recorded", "Upcoming"].map((v) => ({
+      statuses: [ALL, "Completed", "Postponed", "Cancelled", "Not done", "Holiday", "Not recorded", "Upcoming"].map((v) => ({
         value: v,
         label: v === ALL ? "All statuses" : v,
       })),
     };
   }, [sessions, coaches, cls]);
 }
+
+/** Sessions in timetable order: date, then period (when known), then class. */
+export const bySessionTime = (a: Session, b: Session) =>
+  a.date.localeCompare(b.date) ||
+  (a.period ?? 99) - (b.period ?? 99) ||
+  (a.grade ?? 99) - (b.grade ?? 99) ||
+  a.groupLabel.localeCompare(b.groupLabel, undefined, { numeric: true });
+
+/** True when the coach leads or assists the session. */
+export const takes = (s: Session, coachId: string | null) => !!coachId && (s.coachId === coachId || s.assistantCoachId === coachId);
 
 export const byClass = (a: string, b: string) => {
   const n = (label: string) => Number(/^Class (\d+)/.exec(label)?.[1] ?? 99);

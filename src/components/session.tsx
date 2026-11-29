@@ -7,21 +7,33 @@
 import { useState } from "react";
 import { useStore, type SessionPatch } from "@/lib/store";
 import { shortDay, timeLabel, todayISO } from "@/lib/dates";
-import { CURRICULUM, HOLIDAYS, REASONS, REPORT_STATUSES, classLabel, reasonSide, sectionOf } from "@/lib/programme";
+import { HOLIDAYS, REASONS, REPORT_STATUSES, classLabel, reasonSide, sectionOf } from "@/lib/programme";
 import { SPORTS, type Session, type SessionStatus, type Sport } from "@/lib/types";
 import { statusLabel, STATUS_PILL_VALUE } from "@/modules/shared";
 import { Icon } from "./icons";
 import { Field, Modal, ModalHeader, PrimaryButton, SecondaryButton, SportPill, StatusPill } from "./ui";
 
-export const timeRange = (s: Session) => `${timeLabel(s.startTime)}–${timeLabel(s.endTime)}`;
+/** "10:05–10:45", or "" for a session without set times (most sheet sessions). */
+export const timeRange = (s: Session) => (s.startTime && s.endTime ? `${timeLabel(s.startTime)}–${timeLabel(s.endTime)}` : "");
 
+/** The period and time, when the session has them. */
+export const periodLabel = (s: Session) => (s.period ? `P${s.period}${timeRange(s) ? ` ${timeRange(s)}` : ""}` : "");
+
+/** What was taught: the drill or activity from the session sheet, else the planned lesson. */
 export function LessonLine({ s, className = "" }: { s: Session; className?: string }) {
-  if (!s.lesson) return <span className={`text-muted ${className}`}>Lesson to confirm</span>;
+  if (s.activity) return <span className={className}>{s.activity}</span>;
+  if (!s.lesson) return <span className={`text-muted ${className}`}>No activity recorded</span>;
   return (
     <span className={className}>
       <span className="mr-1 font-bold text-accent">{s.curriculumCode}</span> – {s.lesson}
     </span>
   );
+}
+
+/** "Kanna + Sujatha": the lead coach, then the assisting coach. */
+export function coachesLabel(s: Session, coachName: (id: string | null) => string, none = "No coach") {
+  const names = [s.coachId, s.assistantCoachId].filter((id): id is string => !!id).map((id) => coachName(id));
+  return names.length ? names.join(" + ") : none;
 }
 
 export function SessionStatusPill({ s, today }: { s: Session; today: string }) {
@@ -36,13 +48,15 @@ const STATUS_CHOICE: Record<Exclude<SessionStatus, "Not reported">, { label: str
   Postponed: { label: "Postponed", tone: "border-[#FF9F2E] bg-[#FFF0DC] text-[#A65800]" },
   Cancelled: { label: "Cancelled", tone: "border-[#F05252] bg-[#FDE8E8] text-[#C42828]" },
   "Not Done": { label: "Not done", tone: "border-[#F05252] bg-[#FDE8E8] text-[#C42828]" },
+  Holiday: { label: "Holiday", tone: "border-[#7C8AA5] bg-[#EEF1F6] text-[#34405A]" },
 };
 
 /** Where and when a session is, in one line. */
 function SessionSub({ s }: { s: Session }) {
   return (
     <>
-      {classLabel(s.grade, s.groupLabel)}, section {sectionOf(s.groupLabel)}, {shortDay(s.date)}, P{s.period} {timeRange(s)}
+      {classLabel(s.grade, s.groupLabel)}, section {sectionOf(s.groupLabel)}, {shortDay(s.date)}
+      {s.period ? `, ${periodLabel(s)}` : ""}
     </>
   );
 }
@@ -63,6 +77,8 @@ export function RecordDialog({
   const [students, setStudents] = useState(session.studentsPresent?.toString() ?? "");
   const [remarks, setRemarks] = useState(session.remarks ?? "");
   const [coachId, setCoachId] = useState(session.coachId ?? "");
+  const [assistantId, setAssistantId] = useState(session.assistantCoachId ?? "");
+  const [activity, setActivity] = useState(session.activity ?? "");
   const [sport, setSport] = useState<Sport | "">(session.sport ?? "");
   const [saving, setSaving] = useState(false);
   const holiday = HOLIDAYS[session.date];
@@ -81,11 +97,11 @@ export function RecordDialog({
       studentsPresent: status === "Done" ? count : null,
       remarks: remarks.trim() || null,
       coachId: coachId || null,
+      assistantCoachId: assistantId || null,
+      activity: activity.trim() || null,
     };
-    if (sport && sport !== session.sport) {
-      const step = CURRICULUM[sport][session.weekInBlock - 1];
-      Object.assign(patch, { sport, curriculumCode: step.code, lesson: step.lesson });
-    }
+    // A session that moves to another sport no longer follows its planned lesson.
+    if (sport && sport !== session.sport) Object.assign(patch, { sport, curriculumCode: null, lesson: null });
     setSaving(true);
     const ok = await updateSession(session.id, patch);
     setSaving(false);
@@ -114,7 +130,7 @@ export function RecordDialog({
 
         <fieldset>
           <legend className="mb-2 text-[14px] font-bold text-content">What happened?</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {REPORT_STATUSES.map((st) => (
               <button
                 key={st}
@@ -145,6 +161,8 @@ export function RecordDialog({
             <Field label="Why?">
               <select value={reason} onChange={(e) => setReason(e.target.value)} className="k-field">
                 <option value="">Pick a reason…</option>
+                {/* A reason typed into the session sheet keeps its own wording. */}
+                {session.reason && !REASONS.some((r) => r.label === session.reason) && <option value={session.reason}>{session.reason}</option>}
                 {REASONS.map((r) => (
                   <option key={r.label} value={r.label}>
                     {r.label}
@@ -172,9 +190,20 @@ export function RecordDialog({
               <input type="date" value={actualDate} onChange={(e) => setActualDate(e.target.value)} className="k-field" />
             </Field>
           )}
-          <Field label="Coach">
+          <Field label="Coach 1 (leads)">
             <select value={coachId} onChange={(e) => setCoachId(e.target.value)} className="k-field">
               <option value="">No coach</option>
+              {coaches.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.sport ? ` (${c.sport})` : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Coach 2 (assists)">
+            <select value={assistantId} onChange={(e) => setAssistantId(e.target.value)} className="k-field">
+              <option value="">No second coach</option>
               {coaches.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -192,6 +221,16 @@ export function RecordDialog({
             </select>
           </Field>
         </div>
+
+        <Field label="Drill or activity">
+          <input
+            value={activity}
+            onChange={(e) => setActivity(e.target.value)}
+            maxLength={80}
+            placeholder="e.g. Reaction Drills"
+            className="k-field"
+          />
+        </Field>
 
         <Field label="Remarks">
           <textarea
@@ -222,9 +261,9 @@ export function SessionDetails({ session, onClose, showRemarks }: { session: Ses
   const rows: [string, React.ReactNode][] = [
     ["Status", <SessionStatusPill key="s" s={session} today={today} />],
     ["Sport", <SportPill key="sp" sport={session.sport} />],
-    ["Lesson", <LessonLine key="l" s={session} />],
-    ["Coach", coachName(session.coachId)],
-    ["Week", `Week ${session.teachingWeek} (block ${session.block}, week ${session.weekInBlock} of 6)`],
+    ["Activity", <LessonLine key="l" s={session} />],
+    ["Coaches", coachesLabel(session, coachName)],
+    ["Week", `Week ${session.teachingWeek} of the programme`],
   ];
   if (session.reason) rows.push(["Reason", `${session.reason} (${reasonSide(session.reason)} side)`]);
   if (session.actualDate) rows.push([session.status === "Postponed" ? "New date" : "Held on", shortDay(session.actualDate)]);

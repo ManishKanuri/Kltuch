@@ -1,31 +1,27 @@
-import { timingSafeEqual } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { deliveryRate, tally, tallyBy } from "@/lib/analytics";
 import { todayISO } from "@/lib/dates";
 import { PROGRAMME } from "@/lib/programme";
-import { sessionClass, sessionRows, weekDates, type Cell } from "@/lib/report";
-import type { Database } from "@/lib/supabase/database.types";
+import { sessionClass, weekDates, type Cell } from "@/lib/report";
+import { SHEET_STATUSES, sheetOrder, toSheetRow } from "@/lib/sheet";
+import { serviceClient, sheetAuthorised } from "@/lib/supabase/admin";
 import { mapCoach, mapCoachAttendance, mapEvent, mapSession } from "@/lib/supabase/mappers";
+import { SPORTS } from "@/lib/types";
 
-// The programme's data as spreadsheet tabs, for the Google Sheet script
-// (integrations/google-sheets). Server-only: it reads with the secret key, so
-// it answers only requests carrying SHEETS_EXPORT_TOKEN.
+// The programme's data for the Google Sheet's script (integrations/google-sheets):
+// every session as a row of the sheet's Session Management tab, the lists for
+// its dropdowns, and summary tabs. Server-only: it reads with the secret key,
+// so it answers only requests carrying SHEETS_EXPORT_TOKEN.
 export const dynamic = "force-dynamic";
 
-function authorised(request: Request) {
-  const token = process.env.SHEETS_EXPORT_TOKEN;
-  const sent = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-  if (!token || token.length < 24 || sent.length !== token.length) return false;
-  return timingSafeEqual(Buffer.from(sent), Buffer.from(token));
-}
-
 export async function GET(request: Request) {
-  if (!authorised(request)) return NextResponse.json({ error: "Not authorised" }, { status: 401 });
+  if (!sheetAuthorised(request)) return NextResponse.json({ error: "Not authorised" }, { status: 401 });
 
-  const db = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
-    auth: { persistSession: false },
-  });
+  // Taken before reading, a little early to allow for clock drift: any session
+  // created after this may not be in what the sheet receives, so the sheet's
+  // next sync never mistakes it for one deleted from the sheet.
+  const asOf = new Date(Date.now() - 5000).toISOString();
+  const db = serviceClient();
   const all = async <Row,>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>) => {
     const rows: Row[] = [];
     for (let from = 0; ; from += 1000) {
@@ -41,7 +37,7 @@ export async function GET(request: Request) {
 
   const [coachRows, sessionRecords, eventRows] = await Promise.all([
     all((a, b) => db.from("coaches").select("*").eq("assigned_school_id", school.id).order("id").range(a, b)),
-    all((a, b) => db.from("pet_sessions").select("*").eq("school_id", school.id).order("date").order("start_time").order("id").range(a, b)),
+    all((a, b) => db.from("pet_sessions").select("*").eq("school_id", school.id).order("date").order("id").range(a, b)),
     all((a, b) => db.from("school_events").select("*").eq("school_id", school.id).order("event_date").range(a, b)),
   ]);
   const coaches = coachRows.map(mapCoach);
@@ -55,14 +51,13 @@ export async function GET(request: Request) {
   const coachName = (id: string | null) => coaches.find((c) => c.id === id)?.name ?? "";
 
   const summary = (label: string, groups: Map<string, ReturnType<typeof tally>>, describe: (key: string) => Cell[]): Cell[][] => [
-    [label, ...(label === "Week" ? ["Dates"] : []), "Planned", "Due so far", "Completed", "Postponed", "Missed", "Not recorded", "Delivery %"],
-    ...[...groups].map(([key, t]) => [...describe(key), t.total, t.due, t.Done, t.Postponed, t.Missed, t["Not reported"], deliveryRate(t)]),
+    [label, ...(label === "Week" ? ["Dates"] : []), "Planned", "Due so far", "Completed", "Postponed", "Missed", "Not recorded", "Holidays", "Delivery %"],
+    ...[...groups].map(([key, t]) => [...describe(key), t.total, t.due, t.Done, t.Postponed, t.Missed, t["Not reported"], t.holiday, deliveryRate(t)]),
   ];
   const byWeek = new Map([...tallyBy(sessions, today, (s) => String(s.teachingWeek))].sort((a, b) => Number(a[0]) - Number(b[0])));
   const byClass = new Map([...tallyBy(sessions, today, sessionClass)].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })));
 
   const tabs: { name: string; rows: Cell[][] }[] = [
-    { name: "Sessions", rows: sessionRows(sessions, today, coachName, true) },
     { name: "Weekly Summary", rows: summary("Week", byWeek, (w) => [Number(w), weekDates(Number(w))]) },
     { name: "Class Summary", rows: summary("Class", byClass, (c) => [c]) },
     {
@@ -102,5 +97,15 @@ export async function GET(request: Request) {
     },
   ];
 
-  return NextResponse.json({ updatedAt: new Date().toISOString(), today, tabs }, { headers: { "Cache-Control": "no-store" } });
+  const lists = {
+    sports: SPORTS,
+    statuses: SHEET_STATUSES,
+    coaches: coaches.filter((c) => c.status === "Active").map((c) => c.name),
+    activities: [...new Set(sessions.map((s) => s.activity).filter((a): a is string => !!a))].sort(),
+  };
+
+  return NextResponse.json(
+    { asOf, updatedAt: new Date().toISOString(), today, sessions: sheetOrder(sessions).map((s) => toSheetRow(s, coachName)), lists, tabs },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

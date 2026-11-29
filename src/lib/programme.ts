@@ -135,7 +135,7 @@ export const HOLIDAYS: Record<string, string> = {
 };
 
 // What coaches report. "Not reported" is a session nobody has updated yet.
-export const REPORT_STATUSES: Exclude<SessionStatus, "Not reported">[] = ["Done", "Not Done", "Cancelled", "Postponed"];
+export const REPORT_STATUSES: Exclude<SessionStatus, "Not reported">[] = ["Done", "Not Done", "Cancelled", "Postponed", "Holiday"];
 
 // Why a session didn't go ahead as planned, and whose side it fell on (the
 // school sees this split; KLUTCH's own remarks stay internal).
@@ -283,7 +283,7 @@ const slotOrder = (a: WeeklySlot, b: WeeklySlot) =>
  * that sport (or the session's sport isn't confirmed yet).
  */
 export function coachBySport(
-  session: { date: string; block: number; sport: Sport | null; groupLabel: string; period: number },
+  session: { date: string; block: number; sport: Sport | null; groupLabel: string; period: number | null },
   timetable: WeeklySlot[],
   coaches: CoachForPlan[]
 ): string | null {

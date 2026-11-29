@@ -9,7 +9,7 @@ import { PROGRAMME, teachingWeek } from "@/lib/programme";
 import { SPORTS, SPORT_ICON } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { Avatar, BannerTitle, Card, LinkButton, PageHeader, SPORT_HEX, StatTile, TileRow } from "@/components/ui";
-import { byClass, sessionClass } from "./shared";
+import { byClass, sessionClass, takes } from "./shared";
 
 export default function CoachesInfo() {
   const { role, coaches, slots, sessions, setActive } = useStore();
@@ -38,7 +38,7 @@ export default function CoachesInfo() {
           <ul className="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
             {active.map((c, i) => {
               // The classes this coach takes this week (two coaches can share a sport).
-              const classes = [...new Set(sessions.filter((s) => s.coachId === c.id && s.teachingWeek === (week ?? 1)).map(sessionClass))].sort(byClass);
+              const classes = [...new Set(sessions.filter((s) => takes(s, c.id) && s.teachingWeek === (week ?? 1)).map(sessionClass))].sort(byClass);
               const color = c.sport ? SPORT_HEX[c.sport] : "#94A3B8";
               return (
                 <li key={c.id} className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">

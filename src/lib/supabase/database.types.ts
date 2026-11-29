@@ -12,31 +12,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.18"
   }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
       access_requests: {
@@ -505,26 +480,28 @@ export type Database = {
       }
       pet_sessions: {
         Row: {
+          activity: string | null
           actual_date: string | null
+          assistant_coach_id: string | null
           block: number
           coach_id: string | null
           code: string
           created_at: string
           curriculum_code: string | null
           date: string
-          end_time: string
+          end_time: string | null
           grade: number | null
           group_label: string
           id: string
           lesson: string | null
-          period: number
+          period: number | null
           reason: string | null
           remarks: string | null
           reported_at: string | null
           school_id: string
           slot_id: string | null
           sport: Database["public"]["Enums"]["sport"] | null
-          start_time: string
+          start_time: string | null
           status: Database["public"]["Enums"]["delivery_status"]
           students_present: number | null
           teaching_week: number
@@ -532,26 +509,28 @@ export type Database = {
           week_in_block: number
         }
         Insert: {
+          activity?: string | null
           actual_date?: string | null
+          assistant_coach_id?: string | null
           block: number
           coach_id?: string | null
           code: string
           created_at?: string
           curriculum_code?: string | null
           date: string
-          end_time: string
+          end_time?: string | null
           grade?: number | null
           group_label: string
           id?: string
           lesson?: string | null
-          period: number
+          period?: number | null
           reason?: string | null
           remarks?: string | null
           reported_at?: string | null
           school_id: string
           slot_id?: string | null
           sport?: Database["public"]["Enums"]["sport"] | null
-          start_time: string
+          start_time?: string | null
           status?: Database["public"]["Enums"]["delivery_status"]
           students_present?: number | null
           teaching_week: number
@@ -559,26 +538,28 @@ export type Database = {
           week_in_block: number
         }
         Update: {
+          activity?: string | null
           actual_date?: string | null
+          assistant_coach_id?: string | null
           block?: number
           coach_id?: string | null
           code?: string
           created_at?: string
           curriculum_code?: string | null
           date?: string
-          end_time?: string
+          end_time?: string | null
           grade?: number | null
           group_label?: string
           id?: string
           lesson?: string | null
-          period?: number
+          period?: number | null
           reason?: string | null
           remarks?: string | null
           reported_at?: string | null
           school_id?: string
           slot_id?: string | null
           sport?: Database["public"]["Enums"]["sport"] | null
-          start_time?: string
+          start_time?: string | null
           status?: Database["public"]["Enums"]["delivery_status"]
           students_present?: number | null
           teaching_week?: number
@@ -586,6 +567,13 @@ export type Database = {
           week_in_block?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "pet_sessions_assistant_coach_id_fkey"
+            columns: ["assistant_coach_id"]
+            isOneToOne: false
+            referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "pet_sessions_coach_id_fkey"
             columns: ["coach_id"]
@@ -958,6 +946,7 @@ export type Database = {
         | "Not Done"
         | "Cancelled"
         | "Postponed"
+        | "Holiday"
       equipment_condition: "Good" | "Fair" | "Damaged"
       equipment_status: "Active" | "Replace"
       fitness_section: "A" | "B" | "C"
@@ -1090,9 +1079,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       cancelled_by: ["School", "KLUTCH"],
@@ -1103,6 +1089,7 @@ export const Constants = {
         "Not Done",
         "Cancelled",
         "Postponed",
+        "Holiday",
       ],
       equipment_condition: ["Good", "Fair", "Damaged"],
       equipment_status: ["Active", "Replace"],

@@ -28,7 +28,7 @@ import {
   SportPill,
   TileRow,
 } from "@/components/ui";
-import { applyFilter, programmeWhere, sportSegments, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
+import { applyFilter, programmeWhere, sportSegments, takes, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
 
 export default function Dashboard() {
   const { role, sessions, coaches, events, requests, coachName, setActive } = useStore();
@@ -215,7 +215,7 @@ function CoachingTeam({ sessionsShown }: { sessionsShown: ReturnType<typeof useS
   return (
     <ul className="grid grid-cols-2 gap-3">
       {active.map((c, i) => {
-        const mine = sessionsShown.filter((s) => s.coachId === c.id);
+        const mine = sessionsShown.filter((s) => takes(s, c.id));
         const { Done: done, due } = tally(mine, today);
         return (
           <li key={c.id} className="flex flex-col items-center rounded-xl border border-line bg-elevated/60 px-3 py-4 text-center">

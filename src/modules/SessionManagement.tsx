@@ -9,20 +9,16 @@ import { useStore } from "@/lib/store";
 import { tally } from "@/lib/analytics";
 import { WEEKDAYS, addDays, shortDay, todayISO } from "@/lib/dates";
 import {
-  CURRICULUM,
   HOLIDAYS,
   PERIODS,
   PROGRAMME,
-  blockOf,
-  coachBySport,
   sectionOf,
-  sportFor,
   teachingWeek,
   weekStart,
 } from "@/lib/programme";
 import { SPORTS, type Session, type SessionStatus, type Sport } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import { RecordDialog, timeRange } from "@/components/session";
+import { RecordDialog, coachesLabel, timeRange } from "@/components/session";
 import {
   Card,
   Empty,
@@ -49,7 +45,7 @@ import {
   Tr,
   usePaging,
 } from "@/components/ui";
-import { ALL, applyFilter, exportXlsx, sessionClass, sessionRows, useFilterOptions, useSessionFilter, weekDates } from "./shared";
+import { ALL, applyFilter, bySessionTime, exportXlsx, sessionClass, sessionRows, useFilterOptions, useSessionFilter, weekDates } from "./shared";
 
 type Tab = "register" | "timetable";
 
@@ -80,7 +76,7 @@ export default function SessionManagement() {
         {(
           [
             ["register", "Session records"],
-            ["timetable", "Weekly timetable"],
+            ["timetable", "Week view"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -97,7 +93,7 @@ export default function SessionManagement() {
         ))}
       </div>
 
-      {tab === "register" ? <Register /> : <WeeklyTimetable />}
+      {tab === "register" ? <Register /> : <WeekView />}
 
       {adding && <AddSessionDialog onClose={() => setAdding(false)} />}
       {closing && <SchoolClosedDialog onClose={() => setClosing(false)} />}
@@ -112,6 +108,7 @@ const STATUS_OPTIONS: { value: SessionStatus; label: string }[] = [
   { value: "Postponed", label: "Postponed" },
   { value: "Cancelled", label: "Cancelled" },
   { value: "Not Done", label: "Not done" },
+  { value: "Holiday", label: "Holiday" },
 ];
 
 const STATUS_SELECT_TONE: Record<SessionStatus, string> = {
@@ -120,6 +117,7 @@ const STATUS_SELECT_TONE: Record<SessionStatus, string> = {
   Cancelled: "border-[#F8C4C4] bg-[#FDE8E8] text-[#C42828]",
   "Not Done": "border-[#F8C4C4] bg-[#FDE8E8] text-[#C42828]",
   "Not reported": "border-line bg-surface text-content",
+  Holiday: "border-[#C9CFDB] bg-[#EEF1F6] text-[#34405A]",
 };
 
 function Register() {
@@ -133,7 +131,7 @@ function Register() {
   const [record, setRecord] = useState<{ s: Session; status?: SessionStatus } | null>(null);
 
   const shown = useMemo(
-    () => applyFilter(sessions, filter, today, coachName).sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.groupLabel.localeCompare(b.groupLabel)),
+    () => applyFilter(sessions, filter, today, coachName).sort(bySessionTime),
     [sessions, filter, today, coachName]
   );
   const paging = usePaging(shown, 10, JSON.stringify(filter));
@@ -144,17 +142,19 @@ function Register() {
   async function changeStatus(s: Session, status: SessionStatus) {
     if (status === "Postponed" || status === "Cancelled" || status === "Not Done") return setRecord({ s, status });
     if (await updateSession(s.id, { status, ...(status === "Not reported" ? { actualDate: null, studentsPresent: null } : {}) })) {
-      toast(`${s.groupLabel} on ${shortDay(s.date)} saved as ${status === "Done" ? "completed" : "not recorded"}`);
+      toast(`${s.groupLabel} on ${shortDay(s.date)} saved as ${status === "Done" ? "completed" : status === "Holiday" ? "a holiday" : "not recorded"}`);
     }
   }
 
+  // A session that moves to another sport no longer follows its planned lesson.
   async function changeSport(s: Session, sport: Sport) {
-    const step = CURRICULUM[sport][s.weekInBlock - 1];
-    if (await updateSession(s.id, { sport, curriculumCode: step.code, lesson: step.lesson })) toast(`${s.groupLabel} on ${shortDay(s.date)} now ${sport}`);
+    if (await updateSession(s.id, { sport, curriculumCode: null, lesson: null })) toast(`${s.groupLabel} on ${shortDay(s.date)} now ${sport}`);
   }
 
-  async function changeCoach(s: Session, coachId: string) {
-    if (await updateSession(s.id, { coachId: coachId || null })) toast(`${s.groupLabel} on ${shortDay(s.date)}: ${coachName(coachId || null)}`);
+  async function changeCoach(s: Session, which: "coachId" | "assistantCoachId", coachId: string) {
+    if (await updateSession(s.id, { [which]: coachId || null })) {
+      toast(`${s.groupLabel} on ${shortDay(s.date)}: ${which === "coachId" ? "coach 1" : "coach 2"} ${coachId ? coachName(coachId) : "removed"}`);
+    }
   }
 
   async function changeStudents(s: Session, raw: string) {
@@ -204,7 +204,7 @@ function Register() {
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 pt-5">
           <h2 className="text-[1.375rem] font-extrabold text-content">Session records</h2>
-          <SearchInput value={filter.q} onChange={(v) => set("q", v)} placeholder="Search by class, lesson, coach…" label="Search sessions" />
+          <SearchInput value={filter.q} onChange={(v) => set("q", v)} placeholder="Search by class, activity, coach…" label="Search sessions" />
         </div>
         <div className="px-5">
           <Table>
@@ -213,10 +213,9 @@ function Register() {
               <Th className="!px-2.5">Date</Th>
               <Th className="!px-2.5">Class</Th>
               <Th className="!px-2.5">Section</Th>
-              <Th className="!px-2.5">Period</Th>
               <Th className="!px-2.5">Sport</Th>
-              <Th className="!px-2.5">Drill / Focus Area</Th>
-              <Th className="!px-2.5">Coach</Th>
+              <Th className="!px-2.5">Drill / Activity</Th>
+              <Th className="!px-2.5">Coaches</Th>
               <Th className="!px-2.5">Status</Th>
               <Th align="center" className="!px-2.5">
                 Students
@@ -237,12 +236,14 @@ function Register() {
                         <span className="sr-only">{HOLIDAYS[s.date]}</span>
                       </span>
                     )}
+                    {s.period && (
+                      <span title={timeRange(s)} className="block text-[12px] font-medium text-muted">
+                        P{s.period}
+                      </span>
+                    )}
                   </Td>
                   <Td className="!px-2.5 font-bold">{s.grade ?? sessionClass(s)}</Td>
                   <Td className="!px-2.5">{sectionOf(s.groupLabel)}</Td>
-                  <Td className="!px-2.5">
-                    <span title={timeRange(s)}>P{s.period}</span>
-                  </Td>
                   <Td className="!px-2.5">
                     <select
                       value={s.sport ?? ""}
@@ -256,29 +257,36 @@ function Register() {
                       ))}
                     </select>
                   </Td>
-                  <Td className="max-w-[9.5rem] truncate !px-2.5" title={s.lesson ?? undefined}>
-                    {s.lesson ? (
+                  <Td className="max-w-[9.5rem] truncate !px-2.5" title={s.activity ?? s.lesson ?? undefined}>
+                    {s.activity ? (
+                      s.activity
+                    ) : s.lesson ? (
                       <>
                         <b className="text-accent">{s.curriculumCode}</b> – {s.lesson}
                       </>
                     ) : (
-                      <span className="text-muted">To confirm</span>
+                      <span className="text-muted">Not recorded</span>
                     )}
                   </Td>
                   <Td className="!px-2.5">
-                    <select
-                      value={s.coachId ?? ""}
-                      onChange={(e) => changeCoach(s, e.target.value)}
-                      aria-label={`Coach for ${s.groupLabel} on ${shortDay(s.date)}`}
-                      className="k-field h-9 w-32"
-                    >
-                      <option value="">No coach</option>
-                      {coaches.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
+                    <div className="flex flex-col gap-1">
+                      {(["coachId", "assistantCoachId"] as const).map((which) => (
+                        <select
+                          key={which}
+                          value={s[which] ?? ""}
+                          onChange={(e) => changeCoach(s, which, e.target.value)}
+                          aria-label={`${which === "coachId" ? "Coach 1" : "Coach 2"} for ${s.groupLabel} on ${shortDay(s.date)}`}
+                          className="k-field h-8 w-32 text-[13.5px]"
+                        >
+                          <option value="">{which === "coachId" ? "No coach" : "No coach 2"}</option>
+                          {coaches.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
                       ))}
-                    </select>
+                    </div>
                   </Td>
                   <Td className="!px-2.5">
                     <select
@@ -315,7 +323,7 @@ function Register() {
                   </Td>
                 </Tr>
               ))}
-              {paging.total === 0 && <Empty cols={11}>No sessions match these filters.</Empty>}
+              {paging.total === 0 && <Empty cols={10}>No sessions match these filters.</Empty>}
             </tbody>
           </Table>
         </div>
@@ -328,48 +336,42 @@ function Register() {
   );
 }
 
-// ---------------- Weekly timetable ----------------
-function WeeklyTimetable() {
-  const { sessions, slots, coaches, coachName, addSessions, reassignBySport, toast } = useStore();
+// ---------------- Week view ----------------
+// The week's sessions day by day, as the session sheet lists them (sessions
+// from the sheet have no periods). New weeks come from the sheet.
+function WeekView() {
+  const { sessions, coaches, coachName } = useStore();
   const today = todayISO();
   const loadedWeeks = [...new Set(sessions.map((s) => s.teachingWeek))].sort((a, b) => a - b);
   const [week, setWeek] = useState(() => {
     const now = teachingWeek(today);
-    return now && loadedWeeks.includes(now) ? now : (loadedWeeks[0] ?? 1);
+    return now && loadedWeeks.includes(now) ? now : (loadedWeeks[loadedWeeks.length - 1] ?? 1);
   });
   const [record, setRecord] = useState<Session | null>(null);
   const monday = weekStart(week);
-  const inWeek = sessions.filter((s) => s.teachingWeek === week);
-  const block = blockOf(week);
-  const periods = Object.keys(PERIODS).map(Number);
+  const inWeek = sessions.filter((s) => s.teachingWeek === week).sort(bySessionTime);
 
-  // Coaches' load this block.
-  const blockSessions = sessions.filter((s) => s.block === block && s.teachingWeek === week);
+  // Each coach's sessions this week, leading or assisting.
   const load = coaches
     .filter((c) => c.status === "Active")
     .map((c) => {
-      const mine = blockSessions.filter((s) => s.coachId === c.id);
-      return { coach: c, count: mine.length, classes: [...new Set(mine.map((s) => s.groupLabel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) };
-    });
+      const lead = inWeek.filter((s) => s.coachId === c.id);
+      const assist = inWeek.filter((s) => s.assistantCoachId === c.id);
+      const classes = [...new Set([...lead, ...assist].map((s) => s.groupLabel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      return { coach: c, lead: lead.length, assist: assist.length, classes };
+    })
+    .filter((l) => l.lead + l.assist > 0 || inWeek.length === 0);
 
-  const [from, setFrom] = useState(addDays(PROGRAMME.firstLoadEnd, 1));
-  const [to, setTo] = useState<string>(PROGRAMME.endDate);
-  const [adding, setAdding] = useState(false);
-  const [result, setResult] = useState("");
-
-  async function add() {
-    if (from > to) return toast("The From date must be on or before the To date.");
-    setAdding(true);
-    const r = await addSessions(from, to);
-    setAdding(false);
-    if (r) setResult(r.created ? `Added ${r.created} sessions${r.skipped ? `; ${r.skipped} were already there` : ""}.` : `Nothing new: all ${r.skipped} sessions in those dates already exist.`);
-  }
-
-  async function reassign() {
-    if (!window.confirm("Give every upcoming session that isn't recorded yet its coach by sport? Coaches you changed by hand on those sessions are replaced.")) return;
-    const n = await reassignBySport(today);
-    if (n !== null) toast(n ? `${n} upcoming session${n === 1 ? "" : "s"} reassigned by sport` : "Every upcoming session already has its coach by sport");
-  }
+  const statusIcon = (s: Session) =>
+    s.status === "Done" ? (
+      <Icon name="check-circle" size={15} className="text-[#2E9B3B]" />
+    ) : s.status === "Holiday" ? (
+      <Icon name="calendar-x" size={15} className="text-[#5B6987]" />
+    ) : s.status === "Postponed" ? (
+      <Icon name="clock" size={15} className="text-[#A65800]" />
+    ) : s.status !== "Not reported" ? (
+      <Icon name="cancel" size={15} className="text-[#C42828]" />
+    ) : null;
 
   return (
     <>
@@ -377,16 +379,19 @@ function WeeklyTimetable() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[1.375rem] font-extrabold text-content">
-              Week {week} <span className="font-semibold text-muted">({weekDates(week)}), block {block}</span>
+              Week {week} <span className="font-semibold text-muted">({weekDates(week)})</span>
             </h2>
-            <p className="text-[13.5px] text-muted">The school&rsquo;s PET timetable with this week&rsquo;s coach and status. Open a session to record it.</p>
+            <p className="text-[13.5px] text-muted">
+              {inWeek.length} sessions{inWeek.some((s) => s.status === "Holiday") ? `, ${inWeek.filter((s) => s.status === "Holiday").length} on holidays` : ""}. Open a
+              session to record it.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <IconButton icon="chevron-left" label="Previous week" onClick={() => setWeek((w) => Math.max(1, w - 1))} />
             <select value={week} onChange={(e) => setWeek(Number(e.target.value))} aria-label="Week" className="k-field w-56">
               {Array.from({ length: PROGRAMME.totalWeeks }, (_, i) => i + 1).map((w) => (
                 <option key={w} value={w}>
-                  Week {w} ({weekDates(w)}){loadedWeeks.includes(w) ? "" : ", not added"}
+                  Week {w} ({weekDates(w)}){loadedWeeks.includes(w) ? "" : ", none yet"}
                 </option>
               ))}
             </select>
@@ -394,121 +399,80 @@ function WeeklyTimetable() {
           </div>
         </div>
 
-        <div className="scrollbar-thin overflow-x-auto">
-          <table className="w-full min-w-[60rem] border-separate border-spacing-1 text-[13.5px]">
-            <thead>
-              <tr>
-                <th className="w-24 rounded-lg bg-klutch-navy-2 px-2 py-2.5 text-left font-bold text-white">Period</th>
-                {[0, 1, 2, 3, 4, 5].map((d) => (
-                  <th key={d} className="rounded-lg bg-klutch-navy-2 px-2 py-2.5 text-left font-bold text-white">
-                    {WEEKDAYS[d]} <span className="font-medium text-white/75">{shortDay(addDays(monday, d)).split(" ").slice(1).join(" ")}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {periods.map((p) => (
-                <tr key={p}>
-                  <td className="rounded-lg bg-elevated px-2 py-2 align-top font-bold text-content">
-                    P{p}
-                    <span className="block text-[12px] font-medium text-muted">
-                      {PERIODS[p].start}–{PERIODS[p].end}
-                    </span>
-                  </td>
-                  {[1, 2, 3, 4, 5, 6].map((wd) => {
-                    const daySlots = slots.filter((s) => s.weekday === wd && s.period === p);
-                    const date = addDays(monday, wd - 1);
-                    return (
-                      <td key={wd} className="rounded-lg border border-line/70 px-1.5 py-1.5 align-top">
-                        <div className="space-y-1.5">
-                          {daySlots.map((slot) => {
-                            const s = inWeek.find((x) => x.slotId === slot.id && x.date === date);
-                            const sport = s?.sport ?? sportFor(slot.groupLabel, block);
-                            return (
-                              <button
-                                key={slot.id}
-                                disabled={!s}
-                                onClick={() => s && setRecord(s)}
-                                className="block w-full rounded-lg border-l-4 bg-surface px-2 py-1.5 text-left shadow-card transition-colors hover:bg-[#F3F7FF] disabled:cursor-default disabled:opacity-60"
-                                style={{ borderLeftColor: sport ? SPORT_HEX[sport] : "#A3ADBF" }}
-                                title={s ? `${slot.groupLabel}, ${sport ?? "sport to confirm"}, ${coachName(s.coachId)}` : "Not added for this week"}
-                              >
-                                <span className="flex items-center justify-between gap-1">
-                                  <b className="text-content">{slot.groupLabel}</b>
-                                  {s && s.status !== "Not reported" && (
-                                    <Icon
-                                      name={s.status === "Done" ? "check-circle" : "cancel"}
-                                      size={15}
-                                      className={s.status === "Done" ? "text-[#2E9B3B]" : s.status === "Postponed" ? "text-[#A65800]" : "text-[#C42828]"}
-                                    />
-                                  )}
-                                </span>
-                                <span className="block truncate text-[12px] text-muted">
-                                  {sport ?? "Sport to confirm"}
-                                  {s ? `, ${s.coachId ? coachName(s.coachId) : "no coach"}` : ""}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {inWeek.length === 0 ? (
+          <p className="rounded-xl bg-elevated px-4 py-6 text-center text-[15px] text-muted">
+            No sessions in this week yet. Add them in the session sheet, or with Add session above.
+          </p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+            {[0, 1, 2, 3, 4, 5].map((d) => {
+              const date = addDays(monday, d);
+              const list = inWeek.filter((s) => s.date === date);
+              return (
+                <section key={d} className={`rounded-xl border p-2 ${date === today ? "border-klutch-blue bg-[#F3F7FF]" : "border-line/70"}`}>
+                  <h3 className="mb-2 px-1 text-[14px] font-bold text-content">
+                    {WEEKDAYS[d]} <span className="font-medium text-muted">{shortDay(date).split(" ").slice(1).join(" ")}</span>
+                    {HOLIDAYS[date] && <span className="block text-[12px] font-medium text-[#A65800]">{HOLIDAYS[date]}</span>}
+                  </h3>
+                  {list.length === 0 ? (
+                    <p className="px-1 pb-1 text-[13px] text-muted">No sessions</p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {list.map((s) => (
+                        <li key={s.id}>
+                          <button
+                            onClick={() => setRecord(s)}
+                            className="block w-full rounded-lg border-l-4 bg-surface px-2 py-1.5 text-left text-[13px] shadow-card transition-colors hover:bg-[#F3F7FF]"
+                            style={{ borderLeftColor: s.sport ? SPORT_HEX[s.sport] : "#A3ADBF" }}
+                          >
+                            <span className="flex items-center justify-between gap-1">
+                              <b className="text-[14px] text-content">
+                                {s.groupLabel}
+                                {s.period ? <span className="ml-1 font-semibold text-muted">P{s.period}</span> : null}
+                              </b>
+                              {statusIcon(s)}
+                            </span>
+                            <span className="block truncate text-muted">{s.sport ?? "Sport to confirm"}</span>
+                            <span className="block truncate text-muted">{coachesLabel(s, coachName)}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel
-          title="Coaches This Week"
-          sub="Assigned by sport: each coach takes the classes playing their sport this block."
-          right={
-            <SecondaryButton icon="refresh" onClick={reassign}>
-              Assign by sport
-            </SecondaryButton>
-          }
-        >
+        <Panel title="Coaches This Week" sub="Sessions each coach leads (Coach 1) or assists (Coach 2).">
           <ul className="divide-y divide-line">
-            {load.map(({ coach, count, classes }) => (
+            {load.map(({ coach, lead, assist, classes }) => (
               <li key={coach.id} className="py-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15.5px] font-extrabold text-content">
                     {coach.name} <span className="font-semibold text-muted">{coach.sport ?? "no sport set"}</span>
                   </span>
-                  <span className="text-[14px] font-bold tabular-nums text-content">{count} sessions</span>
+                  <span className="text-[14px] font-bold tabular-nums text-content">
+                    {lead} led{assist ? `, ${assist} assisted` : ""}
+                  </span>
                 </div>
                 <div className="mt-1 text-[13px] text-muted">{classes.length ? classes.join(", ") : "No sessions this week"}</div>
               </li>
             ))}
           </ul>
-          {inWeek.some((s) => !s.coachId) && (
-            <Note>{inWeek.filter((s) => !s.coachId).length} sessions this week have no coach: no active coach has that sport on that date.</Note>
+          {inWeek.some((s) => !s.coachId && !s.assistantCoachId) && (
+            <Note>{inWeek.filter((s) => !s.coachId && !s.assistantCoachId).length} sessions this week have no coach yet.</Note>
           )}
         </Panel>
 
-        <Panel title="Add Later Weeks" sub={`Sessions are created from the timetable, each with its coach by sport. Loaded so far: weeks ${loadedWeeks[0] ?? "–"} to ${loadedWeeks[loadedWeeks.length - 1] ?? "–"}.`}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="From">
-              <input type="date" value={from} min={PROGRAMME.startDate} max={PROGRAMME.endDate} onChange={(e) => setFrom(e.target.value)} className="k-field" />
-            </Field>
-            <Field label="To">
-              <input type="date" value={to} min={PROGRAMME.startDate} max={PROGRAMME.endDate} onChange={(e) => setTo(e.target.value)} className="k-field" />
-            </Field>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <PrimaryButton icon="plus" onClick={add} disabled={adding}>
-              {adding ? "Adding…" : "Add sessions"}
-            </PrimaryButton>
-            {result && (
-              <span role="status" className="text-[14px] font-semibold text-content">
-                {result}
-              </span>
-            )}
-          </div>
-          <Note>Safe to run again: sessions that already exist are skipped. Check the school calendar first, holidays included.</Note>
+        <Panel title="Adding Weeks" sub="The session sheet is the plan.">
+          <p className="text-[14.5px] leading-relaxed text-content">
+            New weeks come from the KLUTCH session sheet: add the rows there (date, class, section, sport and coaches) and they appear
+            here within seconds. A session added here with Add session appears in the sheet too.
+          </p>
         </Panel>
       </div>
 
@@ -518,42 +482,61 @@ function WeeklyTimetable() {
 }
 
 // ---------------- Dialogs ----------------
+const SECTIONS = "ABCDEFGHIJKL".split("");
+
 function AddSessionDialog({ onClose }: { onClose: () => void }) {
-  const { slots, coaches, addExtraSession, toast } = useStore();
-  const groups = useMemo(() => [...new Set(slots.map((s) => s.groupLabel))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [slots]);
+  const { coaches, addExtraSession, toast } = useStore();
   const today = todayISO();
   const [date, setDate] = useState(today < PROGRAMME.startDate ? PROGRAMME.startDate : today > PROGRAMME.endDate ? PROGRAMME.endDate : today);
-  const [period, setPeriod] = useState(1);
-  const [group, setGroup] = useState(groups[0] ?? "");
-  const week = teachingWeek(date);
-  const planned = week ? sportFor(group, blockOf(week)) : null;
+  const [grade, setGrade] = useState<number>(8);
+  const [section, setSection] = useState("A");
   const [sport, setSport] = useState<Sport | "">("");
-  const chosenSport = sport || planned || "";
-  const suggested = week && chosenSport ? coachBySport({ date, block: blockOf(week), sport: chosenSport, groupLabel: group, period }, [], coaches) : null;
-  const [coachId, setCoachId] = useState<string | null>(null);
+  const [activity, setActivity] = useState("");
+  const [period, setPeriod] = useState<number | null>(null);
+  const [coachId, setCoachId] = useState("");
+  const [assistantId, setAssistantId] = useState("");
   const [saving, setSaving] = useState(false);
+  const week = teachingWeek(date);
+  const group = `${grade}${section}`;
 
   async function save() {
     if (!week) return toast("Pick a date within the programme's 24 weeks.");
-    if (!group.trim()) return toast("Pick the class.");
-    if (!chosenSport) return toast("Pick the sport.");
+    if (!sport) return toast("Pick the sport.");
     setSaving(true);
-    const ok = await addExtraSession({ date, period, groupLabel: group.trim(), sport: chosenSport, coachId: coachId ?? suggested });
+    const ok = await addExtraSession({
+      date,
+      period,
+      groupLabel: group,
+      sport,
+      activity: activity.trim() || null,
+      coachId: coachId || null,
+      assistantCoachId: assistantId || null,
+    });
     setSaving(false);
     if (!ok) return;
-    toast(`Extra session added for ${group} on ${shortDay(date)}`);
+    toast(`Session added for ${group} on ${shortDay(date)}`);
     onClose();
   }
 
+  const coachOptions = coaches
+    .filter((c) => c.status === "Active")
+    .map((c) => (
+      <option key={c.id} value={c.id}>
+        {c.name}
+        {c.sport ? ` (${c.sport})` : ""}
+      </option>
+    ));
+
   return (
     <Modal onClose={onClose} className="max-w-lg" label="Add a session">
-      <ModalHeader title="Add a session" sub="An extra session outside the weekly timetable. It follows that week's lesson plan." onClose={onClose} />
+      <ModalHeader title="Add a session" sub="It also appears in the session sheet." onClose={onClose} />
       <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
         <Field label="Date">
           <input type="date" value={date} min={PROGRAMME.startDate} max={PROGRAMME.endDate} onChange={(e) => setDate(e.target.value)} className="k-field" />
         </Field>
-        <Field label="Period">
-          <select value={period} onChange={(e) => setPeriod(Number(e.target.value))} className="k-field">
+        <Field label="Period, if set">
+          <select value={period ?? ""} onChange={(e) => setPeriod(e.target.value ? Number(e.target.value) : null)} className="k-field">
+            <option value="">No set period</option>
             {Object.entries(PERIODS).map(([p, t]) => (
               <option key={p} value={p}>
                 P{p} ({t.start}–{t.end})
@@ -561,34 +544,45 @@ function AddSessionDialog({ onClose }: { onClose: () => void }) {
             ))}
           </select>
         </Field>
-        <Field label="Class and section">
-          <select value={group} onChange={(e) => setGroup(e.target.value)} className="k-field">
-            {groups.map((g) => (
-              <option key={g}>{g}</option>
+        <Field label="Class">
+          <select value={grade} onChange={(e) => setGrade(Number(e.target.value))} className="k-field">
+            {[8, 9, 10, 11, 12].map((g) => (
+              <option key={g} value={g}>
+                Class {g}
+              </option>
             ))}
           </select>
         </Field>
-        <Field label="Sport" hint={planned ? `${planned} is planned for this class that week.` : undefined}>
-          <select value={chosenSport} onChange={(e) => setSport(e.target.value as Sport)} className="k-field">
-            {!chosenSport && <option value="">Pick a sport</option>}
-            {SPORTS.map((s) => (
-              <option key={s}>{s}</option>
+        <Field label="Section">
+          <select value={section} onChange={(e) => setSection(e.target.value)} className="k-field">
+            {SECTIONS.map((x) => (
+              <option key={x}>{x}</option>
             ))}
           </select>
         </Field>
-        <div className="sm:col-span-2">
-          <Field label="Coach">
-            <select value={coachId ?? suggested ?? ""} onChange={(e) => setCoachId(e.target.value)} className="k-field">
-              <option value="">No coach</option>
-              {coaches.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.sport ? ` (${c.sport})` : ""}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+        <Field label="Sport">
+          <select value={sport} onChange={(e) => setSport(e.target.value as Sport)} className="k-field">
+            {!sport && <option value="">Pick a sport</option>}
+            {SPORTS.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Drill or activity">
+          <input value={activity} onChange={(e) => setActivity(e.target.value)} maxLength={80} placeholder="Optional" className="k-field" />
+        </Field>
+        <Field label="Coach 1 (leads)">
+          <select value={coachId} onChange={(e) => setCoachId(e.target.value)} className="k-field">
+            <option value="">No coach</option>
+            {coachOptions}
+          </select>
+        </Field>
+        <Field label="Coach 2 (assists)">
+          <select value={assistantId} onChange={(e) => setAssistantId(e.target.value)} className="k-field">
+            <option value="">No second coach</option>
+            {coachOptions}
+          </select>
+        </Field>
       </div>
       <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
         <SecondaryButton onClick={onClose}>Cancel</SecondaryButton>
@@ -611,7 +605,7 @@ function SchoolClosedDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     let done = 0;
     for (const s of open) {
-      if (await updateSession(s.id, { status: "Cancelled", reason: "School closed or holiday" })) done += 1;
+      if (await updateSession(s.id, { status: "Holiday", reason: null })) done += 1;
     }
     setBusy(false);
     toast(`${done} session${done === 1 ? "" : "s"} on ${shortDay(date)} marked cancelled, school closed`);
@@ -620,7 +614,7 @@ function SchoolClosedDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal onClose={onClose} className="max-w-md" label="School closed">
-      <ModalHeader title="School closed on a day" sub="Cancels that day's unrecorded sessions with the reason “School closed or holiday”." onClose={onClose} />
+      <ModalHeader title="School closed on a day" sub="Marks that day's unrecorded sessions as a holiday. Holidays don't count as missed." onClose={onClose} />
       <div className="space-y-4 px-6 py-5">
         <Field label="Date">
           <input type="date" value={date} min={PROGRAMME.startDate} max={PROGRAMME.endDate} onChange={(e) => setDate(e.target.value)} className="k-field" />

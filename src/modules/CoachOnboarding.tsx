@@ -36,7 +36,7 @@ import {
 import { ALL, exportXlsx } from "./shared";
 
 export default function CoachOnboarding() {
-  const { coaches, schools, updateCoach, reassignBySport, toast } = useStore();
+  const { coaches, schools, updateCoach, toast } = useStore();
   const today = todayISO();
   const [sport, setSport] = useState(ALL);
   const [status, setStatus] = useState(ALL);
@@ -57,16 +57,10 @@ export default function CoachOnboarding() {
 
   async function toggle(c: Coach) {
     const next: CoachStatus = c.status === "Active" ? "Inactive" : "Active";
-    if (next === "Inactive" && !window.confirm(`Mark ${c.name} inactive? Their upcoming sessions go to the other coaches of their sport when you assign by sport.`)) return;
+    if (next === "Inactive" && !window.confirm(`Mark ${c.name} inactive? Their sessions keep them as coach until you change it in Session Management or the session sheet.`)) return;
     if (await updateCoach(c.id, { status: next, endDate: next === "Inactive" ? (c.endDate ?? today) : null })) {
       toast(`${c.name} marked ${next.toLowerCase()}`);
     }
-  }
-
-  async function assign() {
-    if (!window.confirm("Give every upcoming session that isn't recorded yet its coach by sport? Coaches you changed by hand on those sessions are replaced.")) return;
-    const n = await reassignBySport(today);
-    if (n !== null) toast(n ? `${n} upcoming session${n === 1 ? "" : "s"} reassigned by sport` : "Every upcoming session already has its coach by sport");
   }
 
   return (
@@ -92,9 +86,6 @@ export default function CoachOnboarding() {
               }
             >
               Export (Excel)
-            </SecondaryButton>
-            <SecondaryButton icon="refresh" onClick={assign}>
-              Assign by sport
             </SecondaryButton>
             <PrimaryButton icon="plus" onClick={() => setEditing("new")}>
               Add coach
@@ -175,8 +166,8 @@ export default function CoachOnboarding() {
         </Table>
       </Card>
       <Note>
-        Coaches are assigned by sport: each block, a coach takes the classes playing their sport, and coaches who share a sport split
-        those classes. After changing a coach&rsquo;s sport, dates or status, use Assign by sport to update upcoming sessions.
+        Who takes each session (Coach 1 leads, Coach 2 assists) comes from the session sheet. Change it there or in Session Management;
+        both stay in step. A coach needs to be here before their name can be used in the sheet.
       </Note>
 
       {editing && <CoachDialog coach={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
@@ -185,7 +176,7 @@ export default function CoachOnboarding() {
 }
 
 function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => void }) {
-  const { addCoach, updateCoach, reassignBySport, toast } = useStore();
+  const { addCoach, updateCoach, toast } = useStore();
   const [form, setForm] = useState({
     name: coach?.name ?? "",
     phone: coach?.phone ?? "",
@@ -215,19 +206,12 @@ function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => v
       joiningDate: form.joiningDate || null,
       endDate: form.endDate || null,
     };
-    // Anything that changes who takes which session.
-    const affectsSessions =
-      !coach || coach.sport !== patch.sport || coach.joiningDate !== patch.joiningDate || coach.endDate !== patch.endDate;
     setSaving(true);
     const ok = coach ? await updateCoach(coach.id, patch) : await addCoach(patch);
     setSaving(false);
     if (!ok) return;
     toast(coach ? `${name} saved` : `${name} added`);
     onClose();
-    if (affectsSessions && patch.sport && window.confirm(`Update upcoming sessions so ${name} takes their ${patch.sport.toLowerCase()} classes now?`)) {
-      const n = await reassignBySport(todayISO());
-      if (n !== null) toast(`${n} upcoming session${n === 1 ? "" : "s"} reassigned by sport`);
-    }
   }
 
   return (

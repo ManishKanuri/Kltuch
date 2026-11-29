@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type { Database } from "./database.types";
@@ -11,6 +12,14 @@ export function serviceClient() {
   return createServiceClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
     auth: { persistSession: false },
   });
+}
+
+/** True when the request carries SHEETS_EXPORT_TOKEN: the Google Sheet's script. */
+export function sheetAuthorised(request: Request) {
+  const token = process.env.SHEETS_EXPORT_TOKEN;
+  const sent = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+  if (!token || token.length < 24 || sent.length !== token.length) return false;
+  return timingSafeEqual(Buffer.from(sent), Buffer.from(token));
 }
 
 /** The signed-in admin making this request, or the response that refuses it. */

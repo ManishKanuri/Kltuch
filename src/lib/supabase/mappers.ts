@@ -26,6 +26,7 @@ type RequestRow = Tables["access_requests"]["Row"];
 
 // Postgres returns "14:10:00"; the app works in "14:10".
 const hhmm = (time: string) => time.slice(0, 5);
+const hhmmOrNull = (time: string | null) => (time ? hhmm(time) : null);
 
 export function mapSchool(row: SchoolRow): School {
   return {
@@ -84,8 +85,8 @@ export function mapSession(row: SessionRow): Session {
     slotId: row.slot_id,
     date: row.date,
     period: row.period,
-    startTime: hhmm(row.start_time),
-    endTime: hhmm(row.end_time),
+    startTime: hhmmOrNull(row.start_time),
+    endTime: hhmmOrNull(row.end_time),
     groupLabel: row.group_label,
     grade: row.grade,
     teachingWeek: row.teaching_week,
@@ -96,6 +97,8 @@ export function mapSession(row: SessionRow): Session {
     curriculumCode: row.curriculum_code,
     lesson: row.lesson,
     coachId: row.coach_id,
+    assistantCoachId: row.assistant_coach_id,
+    activity: row.activity,
     status: row.status,
     reason: row.reason,
     actualDate: row.actual_date,

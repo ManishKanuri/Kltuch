@@ -9,17 +9,17 @@ import { addDays, dayLabel, monthLabel, shortDay, todayISO } from "@/lib/dates";
 import { sectionOf, teachingWeek, weekStart } from "@/lib/programme";
 import type { Session } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import { LessonLine, SessionDetails, SessionStatusPill, timeRange } from "@/components/session";
+import { LessonLine, SessionDetails, SessionStatusPill, coachesLabel, periodLabel } from "@/components/session";
 import { Card, Note, PageHeader, Panel, SportPill, StatTile, TileRow } from "@/components/ui";
-import { byClass, sessionClass } from "./shared";
+import { byClass, bySessionTime, sessionClass, takes } from "./shared";
 
 export default function MyWeek() {
-  const { sessions, attendance, coaches, currentCoachId } = useStore();
+  const { sessions, attendance, coaches, currentCoachId, coachName } = useStore();
   const today = todayISO();
   const coach = coaches.find((c) => c.id === currentCoachId);
   const [open, setOpen] = useState<Session | null>(null);
   const mine = useMemo(
-    () => sessions.filter((s) => s.coachId === currentCoachId).sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)),
+    () => sessions.filter((s) => takes(s, currentCoachId)).sort(bySessionTime),
     [sessions, currentCoachId]
   );
   const week = teachingWeek(today) ?? 1;
@@ -70,9 +70,7 @@ export default function MyWeek() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[1.25rem] font-extrabold text-content">{s.groupLabel}</div>
-                      <div className="text-[13.5px] text-muted">
-                        P{s.period}, {timeRange(s)}
-                      </div>
+                      <div className="text-[13.5px] text-muted">{[periodLabel(s), coachesLabel(s, coachName)].filter(Boolean).join(", ")}</div>
                     </div>
                     <SessionStatusPill s={s} today={today} />
                   </div>
@@ -108,7 +106,8 @@ export default function MyWeek() {
                           onClick={() => setOpen(s)}
                           className="rounded-lg border border-line px-2.5 py-1 text-[13.5px] font-semibold text-content hover:border-klutch-blue"
                         >
-                          P{s.period} {s.groupLabel}
+                          {s.period ? `P${s.period} ` : ""}
+                          {s.groupLabel}
                         </button>
                       ))}
                     </div>
@@ -128,7 +127,8 @@ export default function MyWeek() {
                   <span>
                     <span className="font-bold text-content">{shortDay(s.date)}</span>
                     <span className="ml-2 text-muted">
-                      P{s.period}, {sessionClass(s)} {sectionOf(s.groupLabel)}
+                      {s.period ? `P${s.period}, ` : ""}
+                      {sessionClass(s)} {sectionOf(s.groupLabel)}
                     </span>
                   </span>
                   <SportPill sport={s.sport} />

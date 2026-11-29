@@ -65,6 +65,6 @@ export async function middleware(request: NextRequest) {
 // and "Forgot password?" (for people who can't sign in).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/sheet-export|api/forgot-password|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/sheet-export|api/sheet-import|api/forgot-password|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

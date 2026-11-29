@@ -11,13 +11,16 @@ Live: https://kltuch.vercel.app
 
 ## Three levels
 
-- **Admin** (KLUTCH) sees and changes everything:
-  - Programme: Dashboard (Programme Overview), Session Tracking, Class Analytics,
-    Coaches Information, Tournaments, Curriculum.
-  - Operations: Session Management (record sessions, students taking part, extra
-    sessions, school-closed days, the weekly timetable, adding later weeks), Coach
-    Attendance (present, late, absent), Coach Analytics, Coach Onboarding, and,
-    once sign-in is on, User Management (approving access).
+- **Admin** (KLUTCH) sees and changes everything. The menu has the deck's five
+  entries, with the admin's other pages as tabs inside them:
+  - Dashboard: Programme overview, Class analytics.
+  - Session Tracking: Session tracking, Session management (record sessions,
+    both coaches, the drill or activity, students taking part, extra sessions,
+    school-closed days).
+  - Coach Management: Coaches, Attendance (present, late, absent), Coach
+    analytics, Onboarding.
+  - Curriculum, Tournaments & Events, and, once sign-in is on, User Management
+    (approving access).
 - **School** views only: Dashboard (programme progress, missed sessions and why,
   this week and coming up), Session Tracking, Curriculum, Tournaments & Events,
   Coaches (name, sport, classes, qualifications, phone). It never sees coach
@@ -73,37 +76,56 @@ emails: `set -a && source .env.local && set +a && npx tsx scripts/set-email-temp
 
 ## The programme data
 
-Everything planned comes from `src/lib/programme.ts`:
+**The KLUTCH session sheet is the plan** (since 29 November 2026). Its
+Session Management tab lists every session, and the dashboard and the sheet
+stay in step both ways (see "The session sheet" below). Each session has:
+
+- a date, class and section, but no period or time (the sheet has none);
+- a sport and the drill or activity taught;
+- two coaches, Coach 1 who leads and Coach 2 who assists;
+- a status: Done, Not Done, Cancelled, Postponed, Holiday, or blank (not
+  recorded).
+
+Sessions are in the dashboard for 2–28 November, the weeks in the sheet.
+Later weeks get added in the sheet (or the dashboard) once they're planned.
+In November the sheet shows each class alternating Basketball and Volleyball
+week by week. The six-week rotation and curriculum in `src/lib/programme.ts`,
+shown on the Curriculum page, are the earlier plan and are still to be updated.
+
+The earlier plan in `src/lib/programme.ts`:
 
 - the master PET timetable (45 weekly slots; a slash pair such as 10J/10L is one
   session), with periods and times from the school's timetable PDF;
 - the sports rotation (four blocks of six weeks: Football, Basketball,
   Volleyball) and the six-week curriculum codes and lessons;
-- **coaches by sport**: each block, a coach takes the classes playing their sport;
-  coaches who share a sport (Kanna and Sujatha, basketball) split those classes in
-  class order, and a coach counts only from their joining date (`coachBySport`);
+- **coaches by sport** ("Assign by sport" on Onboarding): each block, a coach
+  takes the classes playing their sport, and a coach counts only from their
+  joining date (`coachBySport`);
 - reference holidays, which are reminders only.
 
-Each session keeps the plan it was created with (sport, curriculum code, lesson,
-teaching week) and a stable code such as `JGS-20261102-P8-8D`; extra sessions
-get `-X1`, `-X2`. Sessions are loaded for 2 November to 30 December; later weeks
-are added from Session Management > Weekly timetable once the school confirms
-its calendar.
+Sessions from the sheet get codes such as `JGS-20261102-8G`. Older ones keep
+`JGS-20261102-P8-8D`, and extra sessions get `-X1`, `-X2`. Session Management >
+Weekly timetable still follows the earlier timetable and rotation, so add new
+weeks in the sheet until the new plan is in `programme.ts`.
 
 A session counts as **due** once its date has passed, or on the day once it's
 recorded, and the **delivery rate** is completed out of due
 (`src/lib/analytics.ts`), so an unrecorded session never counts as delivered.
+A **holiday** is no class at all: it is left out of every count.
 Chart colours for statuses and sports were checked for colour-blind separation;
 every chart also has a legend and a table view.
 
-## Excel and Google Sheets
+## The session sheet (Google Sheets) and Excel
 
+- **The session sheet and the dashboard are kept in step both ways.**
+  `integrations/google-sheets` has the Apps Script, a 10-minute setup and the
+  rules for working in the sheet. Edits in the sheet reach the dashboard
+  through `/api/sheet-import` (`src/lib/sheet-import.ts`), and dashboard
+  changes reach the sheet through `/api/sheet-export`. The row format is in
+  `src/lib/sheet.ts`.
+- The sheet was first loaded with `scripts/import-sheet.ts`. It replaced the
+  earlier plan's unrecorded sessions and refuses to remove a recorded one.
 - **Export (Excel)** buttons download `.xlsx` files of what's on screen.
-- **A Google Sheet that updates itself**: `integrations/google-sheets` has the
-  Apps Script and a 10-minute setup. The sheet's "Live" tabs (sessions,
-  summaries, attendance, coaches, tournaments) refresh within seconds of any
-  change, fed by `/api/sheet-export`.
-- Import from Excel waits for the programme workbook, so it can match its columns.
 
 ## Run it
 
@@ -119,9 +141,8 @@ only), `SUPABASE_ACCESS_TOKEN` (Supabase CLI and `scripts/connect-sheet.ts`
 only), and `SHEETS_EXPORT_TOKEN` (the Google Sheet feed; also set it in Vercel).
 The file is git-ignored.
 
-Load or top up the programme (safe to rerun; it never overwrites recorded
-sessions or coach choices). `--reassign` gives every unrecorded session its
-coach by sport again:
+Set up the school, houses and coaches (safe to rerun). Sessions come from
+the session sheet, not from this script:
 
 ```bash
 set -a && source .env.local && set +a && npx tsx scripts/seed-jgs.ts
@@ -136,16 +157,16 @@ database with their sample rows; the app doesn't read them.
 ```
 src/
   app/          root layout, login, request-access, api/invite-user (approve),
-                api/users, api/forgot-password, api/sheet-export
+                api/users, api/forgot-password, api/sheet-export, api/sheet-import
   components/   shell (sidebar, header, start screens), auth (sign-in frame),
                 charts, session dialogs, shared UI, icons
   lib/          programme plan and coach rule, analytics, report rows, store
-                (data + saves), attention items, types, dates
+                (data + saves), sheet rows and import, attention items, types, dates
   modules/      Dashboard, MyWeek, SessionTracking, ClassAnalytics, CoachesInfo,
                 Tournaments, Curriculum, SessionManagement, CoachAttendance,
                 CoachAnalytics, CoachOnboarding, UserManagement
 public/brand/   logo, swooshes and athlete art from the design deck
 integrations/   google-sheets (Apps Script + setup)
-scripts/        seed-jgs.ts, connect-sheet.ts, set-email-templates.ts, invite-user.ts
+scripts/        seed-jgs.ts, import-sheet.ts, connect-sheet.ts, set-email-templates.ts, invite-user.ts
 supabase/       migrations, switch-on (applied when sign-in is switched on)
 ```

@@ -294,6 +294,7 @@ const STATUS_TONE: Record<string, PillTone> = {
   Missed: "red",
   Absent: "red",
   Inactive: "grey",
+  Holiday: "purple",
   "Not reported": "grey",
   Upcoming: "blue",
   Scheduled: "blue",

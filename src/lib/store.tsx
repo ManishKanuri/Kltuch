@@ -85,7 +85,17 @@ async function selectAllPages<Row>(
 export type SessionPatch = Partial<
   Pick<
     Session,
-    "status" | "reason" | "actualDate" | "remarks" | "coachId" | "sport" | "curriculumCode" | "lesson" | "studentsPresent"
+    | "status"
+    | "reason"
+    | "actualDate"
+    | "remarks"
+    | "coachId"
+    | "assistantCoachId"
+    | "activity"
+    | "sport"
+    | "curriculumCode"
+    | "lesson"
+    | "studentsPresent"
   >
 >;
 const SESSION_COLUMNS: Record<keyof SessionPatch, keyof Tables["pet_sessions"]["Update"]> = {
@@ -94,6 +104,8 @@ const SESSION_COLUMNS: Record<keyof SessionPatch, keyof Tables["pet_sessions"]["
   actualDate: "actual_date",
   remarks: "remarks",
   coachId: "coach_id",
+  assistantCoachId: "assistant_coach_id",
+  activity: "activity",
   sport: "sport",
   curriculumCode: "curriculum_code",
   lesson: "lesson",
@@ -143,10 +155,12 @@ function toColumns<P extends object, R>(patch: P, columns: Record<keyof P, keyof
 /** An extra session added by hand, outside the weekly timetable. */
 export interface ExtraSession {
   date: string;
-  period: number;
+  period: number | null; // sessions from the sheet have none
   groupLabel: string;
   sport: Sport;
+  activity: string | null;
   coachId: string | null;
+  assistantCoachId: string | null;
 }
 
 // Until the data (and, with sign-in on, the user's profile) arrives, the app
@@ -631,37 +645,44 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [school, slots, timetable, coaches, supabase, saveFailed]
   );
 
-  // An extra session outside the timetable (a coach taking an additional
-  // class). It follows the programme's lesson plan for that week and sport.
+  // A session added by hand. Like a row added to the session sheet, it has a
+  // date, class, sport and coaches, and a period only if one is given; it
+  // appears in the sheet on its next sync.
   const addExtraSession = useCallback(
     async (x: ExtraSession) => {
       const week = teachingWeek(x.date);
       if (!school || !week) return false;
-      const wib = weekInBlock(week);
-      const step = CURRICULUM[x.sport][wib - 1];
-      const base = `${sessionCode(x.date, x.period, x.groupLabel)}-X`;
       const taken = new Set(sessions.map((s) => s.code));
-      let n = 1;
-      while (taken.has(`${base}${n}`)) n += 1;
+      let code: string;
+      if (x.period) {
+        const base = `${sessionCode(x.date, x.period, x.groupLabel)}-X`;
+        let n = 1;
+        while (taken.has(`${base}${n}`)) n += 1;
+        code = `${base}${n}`;
+      } else {
+        const base = `${PROGRAMME.code}-${x.date.replace(/-/g, "")}-${x.groupLabel.replace(/\//g, "")}`;
+        code = base;
+        for (let n = 2; taken.has(code); n++) code = `${base}-${n}`;
+      }
       const { data, error } = await supabase
         .from("pet_sessions")
         .insert({
-          code: `${base}${n}`,
+          code,
           school_id: school.id,
           slot_id: null,
           date: x.date,
           period: x.period,
-          start_time: PERIODS[x.period].start,
-          end_time: PERIODS[x.period].end,
+          start_time: x.period ? PERIODS[x.period].start : null,
+          end_time: x.period ? PERIODS[x.period].end : null,
           group_label: x.groupLabel,
           grade: gradeOf(x.groupLabel),
           teaching_week: week,
           block: blockOf(week),
-          week_in_block: wib,
+          week_in_block: weekInBlock(week),
           sport: x.sport,
-          curriculum_code: step.code,
-          lesson: step.lesson,
+          activity: x.activity,
           coach_id: x.coachId,
+          assistant_coach_id: x.assistantCoachId,
         })
         .select("*")
         .single();

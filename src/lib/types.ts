@@ -58,17 +58,19 @@ export interface TimetableSlot {
   coachId: string | null;
 }
 
-export type SessionStatus = "Not reported" | "Done" | "Not Done" | "Cancelled" | "Postponed";
+// Holiday = the school had no class that day; it never counts as due or missed.
+export type SessionStatus = "Not reported" | "Done" | "Not Done" | "Cancelled" | "Postponed" | "Holiday";
 
 export interface Session {
   id: string;
-  code: string; // "JGS-20261102-P8-8D", stable for the life of the session
+  code: string; // "JGS-20261102-8D" (or "JGS-20261102-P8-8D"), stable for the life of the session
   schoolId: string;
   slotId: string | null;
   date: string;
-  period: number;
-  startTime: string;
-  endTime: string;
+  // The session sheet has no periods or times, so most sessions have none.
+  period: number | null;
+  startTime: string | null;
+  endTime: string | null;
   groupLabel: string;
   grade: number | null;
   teachingWeek: number;
@@ -77,7 +79,9 @@ export interface Session {
   sport: Sport | null;
   curriculumCode: string | null;
   lesson: string | null;
-  coachId: string | null;
+  coachId: string | null; // lead coach (Coach 1 in the sheet)
+  assistantCoachId: string | null; // assisting coach (Coach 2 in the sheet)
+  activity: string | null; // the drill or activity taught
   status: SessionStatus;
   reason: string | null;
   actualDate: string | null; // when it really happened, if not on the scheduled date

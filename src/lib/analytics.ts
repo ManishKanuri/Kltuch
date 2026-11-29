@@ -1,7 +1,8 @@
 // How every screen counts sessions, so the admin, coach and school views
 // always agree. A session is "due" once its date has passed, or on the day
 // itself once it has been reported. Delivery rate = Done out of due, so a
-// session nobody has reported never counts as delivered.
+// session nobody has reported never counts as delivered. A holiday is no class
+// at all: it is left out of every count except the holiday count.
 
 import { classLabel, reasonSide } from "./programme";
 import type { Session } from "./types";
@@ -10,9 +11,10 @@ export type Bucket = "Done" | "Missed" | "Postponed" | "Not reported" | "Upcomin
 export const BUCKETS: Bucket[] = ["Done", "Missed", "Postponed", "Not reported", "Upcoming"];
 
 export const isReported = (s: Session) => s.status !== "Not reported";
+export const isHoliday = (s: Session) => s.status === "Holiday";
 export const isDue = (s: Session, today: string) => s.date < today || (s.date === today && isReported(s));
 
-/** What happened to a session, or what is still to come. Missed = Not Done or Cancelled. */
+/** What happened to a session, or what is still to come. Missed = Not Done or Cancelled. Holidays are counted apart (see tally). */
 export function bucketOf(s: Session, today: string): Bucket {
   switch (s.status) {
     case "Done":
@@ -27,13 +29,17 @@ export function bucketOf(s: Session, today: string): Bucket {
   }
 }
 
-export type Tally = Record<Bucket, number> & { total: number; due: number };
+export type Tally = Record<Bucket, number> & { total: number; due: number; holiday: number };
 
-const emptyTally = (): Tally => ({ Done: 0, Missed: 0, Postponed: 0, "Not reported": 0, Upcoming: 0, total: 0, due: 0 });
+const emptyTally = (): Tally => ({ Done: 0, Missed: 0, Postponed: 0, "Not reported": 0, Upcoming: 0, total: 0, due: 0, holiday: 0 });
 
 export function tally(sessions: Session[], today: string): Tally {
   const t = emptyTally();
   for (const s of sessions) {
+    if (isHoliday(s)) {
+      t.holiday += 1;
+      continue;
+    }
     t[bucketOf(s, today)] += 1;
     t.total += 1;
     if (isDue(s, today)) t.due += 1;
