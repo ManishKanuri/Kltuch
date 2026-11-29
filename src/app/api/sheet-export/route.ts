@@ -17,10 +17,11 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   if (!sheetAuthorised(request)) return NextResponse.json({ error: "Not authorised" }, { status: 401 });
 
-  // Taken before reading, a little early to allow for clock drift: any session
-  // created after this may not be in what the sheet receives, so the sheet's
-  // next sync never mistakes it for one deleted from the sheet.
-  const asOf = new Date(Date.now() - 5000).toISOString();
+  // Taken before reading, a second early to allow for clock drift between
+  // Vercel and the database: a session created after this may not be in what
+  // the sheet receives, so the sheet's next sync never mistakes it for one
+  // deleted from the sheet.
+  const asOf = new Date(Date.now() - 1000).toISOString();
   const db = serviceClient();
   const all = async <Row,>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>) => {
     const rows: Row[] = [];

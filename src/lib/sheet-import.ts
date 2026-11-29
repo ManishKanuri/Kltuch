@@ -99,7 +99,7 @@ export async function importSheet(db: Db, request: ImportRequest, options: { rep
   const claimed = new Set(request.presentIds.filter((id) => byId.has(id)));
   const seen = new Set<string>();
 
-  let updates: { id: string; patch: SessionUpdate; moved?: boolean }[] = [];
+  const updates: { id: string; patch: SessionUpdate; moved?: boolean }[] = [];
   const inserts: { row: number; insert: SessionInsert }[] = [];
   const touched = new Set<string>();
 
@@ -149,13 +149,21 @@ export async function importSheet(db: Db, request: ImportRequest, options: { rep
     inserts.push({ row: raw.row, insert: newSession(school.id, wanted) });
   }
 
+  // Rows scrambled by a partial sort can't be trusted at all, so nothing from
+  // this sync is applied and the sheet gets the dashboard's rows back.
   const moved = updates.filter((u) => u.moved).length;
   if (moved > MAX_MOVES) {
-    result.warnings.push(
-      `${moved} sessions changed date or class at once, which looks like part of the sheet was sorted on its own. ` +
-        "The dashboard kept them as they were, and the sheet gets them back. To sort, select the whole sheet first."
-    );
-    updates = updates.filter((u) => !u.moved);
+    return {
+      updated: 0,
+      created: [],
+      deleted: 0,
+      waiting: [],
+      errors: [],
+      warnings: [
+        `${moved} sessions changed date or class at once, which looks like part of the sheet was sorted on its own. ` +
+          "The dashboard kept its sessions as they were, and the sheet gets them back. To sort, select the whole sheet first.",
+      ],
+    };
   }
 
   // Sessions whose rows have gone from the sheet.
