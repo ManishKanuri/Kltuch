@@ -4,11 +4,11 @@
 // record what happened; coaches and the school see a read-only summary (the
 // school never sees KLUTCH's remarks).
 
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useStore, type SessionPatch } from "@/lib/store";
 import { shortDay, timeLabel, todayISO } from "@/lib/dates";
-import { HOLIDAYS, REASONS, REPORT_STATUSES, classLabel, reasonSide, sectionOf } from "@/lib/programme";
-import { SPORTS, type Session, type SessionStatus, type Sport } from "@/lib/types";
+import { HOLIDAYS, REASONS, REPORT_STATUSES, classLabel, curriculumDrills, reasonSide, sectionOf } from "@/lib/programme";
+import { SPORTS, type Coach, type Session, type SessionStatus, type Sport } from "@/lib/types";
 import { statusLabel, STATUS_PILL_VALUE } from "@/modules/shared";
 import { Icon } from "./icons";
 import { Field, Modal, ModalHeader, PrimaryButton, SecondaryButton, SportPill, StatusPill } from "./ui";
@@ -34,6 +34,45 @@ export function LessonLine({ s, className = "" }: { s: Session; className?: stri
 export function coachesLabel(s: Session, coachName: (id: string | null) => string, none = "No coach") {
   const names = [s.coachId, s.assistantCoachId].filter((id): id is string => !!id).map((id) => coachName(id));
   return names.length ? names.join(" + ") : none;
+}
+
+/** The coaches as text, an inactive one lighter (only admins ever see one). */
+export function CoachNames({ s, none = "No coach" }: { s: Session; none?: string }) {
+  const { coaches } = useStore();
+  const ids = [s.coachId, s.assistantCoachId].filter((id): id is string => !!id);
+  if (!ids.length) return <span className="text-muted">{none}</span>;
+  return (
+    <>
+      {ids.map((id, i) => {
+        const c = coaches.find((x) => x.id === id);
+        const inactive = c?.status === "Inactive";
+        return (
+          <Fragment key={id}>
+            {i > 0 && " + "}
+            <span className={inactive ? "text-faint" : ""} title={inactive ? `${c?.name} is inactive` : undefined}>
+              {c?.name ?? "Unknown coach"}
+            </span>
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+/** A coach in a select: "Vinay (Basketball, inactive)". */
+export const coachOption = (c: Coach) => {
+  const notes = [c.sport, c.status === "Active" ? null : "inactive"].filter(Boolean);
+  return notes.length ? `${c.name} (${notes.join(", ")})` : c.name;
+};
+
+/** Drills to suggest for a sport: the curriculum's, then any already recorded. */
+export function useDrillSuggestions(sport: Sport | "" | null) {
+  const { sessions } = useStore();
+  return useMemo(() => {
+    if (!sport) return [];
+    const used = sessions.filter((s) => s.sport === sport && s.activity).map((s) => s.activity!.trim());
+    return [...new Set([...curriculumDrills(sport), ...used.sort()])];
+  }, [sessions, sport]);
 }
 
 export function SessionStatusPill({ s, today }: { s: Session; today: string }) {
@@ -80,6 +119,7 @@ export function RecordDialog({
   const [assistantId, setAssistantId] = useState(session.assistantCoachId ?? "");
   const [activity, setActivity] = useState(session.activity ?? "");
   const [sport, setSport] = useState<Sport | "">(session.sport ?? "");
+  const drills = useDrillSuggestions(sport);
   const [saving, setSaving] = useState(false);
   const holiday = HOLIDAYS[session.date];
 
@@ -195,8 +235,7 @@ export function RecordDialog({
               <option value="">No coach</option>
               {coaches.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.sport ? ` (${c.sport})` : ""}
+                  {coachOption(c)}
                 </option>
               ))}
             </select>
@@ -206,8 +245,7 @@ export function RecordDialog({
               <option value="">No second coach</option>
               {coaches.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.sport ? ` (${c.sport})` : ""}
+                  {coachOption(c)}
                 </option>
               ))}
             </select>
@@ -227,9 +265,15 @@ export function RecordDialog({
             value={activity}
             onChange={(e) => setActivity(e.target.value)}
             maxLength={80}
-            placeholder="e.g. Reaction Drills"
+            placeholder={drills[0] ? `e.g. ${drills[0]}` : "e.g. Reaction Drills"}
+            list="record-drills"
             className="k-field"
           />
+          <datalist id="record-drills">
+            {drills.map((d) => (
+              <option key={d} value={d} />
+            ))}
+          </datalist>
         </Field>
 
         <Field label="Remarks">

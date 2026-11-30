@@ -1,11 +1,10 @@
 // The Johnson Grammar School PET programme for Classes 8–12, as supplied by
-// KLUTCH: the master PET timetable, the 24-week sports rotation (four blocks
-// of six weeks from Monday 2 November 2026) and the six-week curriculum.
-// Sessions store the plan they were created with, so changing anything here
-// only affects sessions added afterwards.
+// KLUTCH: the master PET timetable, the 24-week programme (four blocks of six
+// weeks from Monday 2 November 2026) and the six-week curriculum per sport.
+// Which class plays which sport each week comes from the session sheet, not
+// from here (see src/lib/sheet.ts).
 
-import { isoWeekday } from "./dates";
-import type { Coach, SessionStatus, Sport } from "./types";
+import type { SessionStatus, Sport } from "./types";
 
 export const PROGRAMME = {
   code: "JGS",
@@ -19,9 +18,6 @@ export const PROGRAMME = {
   weeksPerBlock: 6,
   totalWeeks: 24,
   endDate: "2027-04-17", // Saturday of teaching week 24
-  // The working period in the supplied session tracker. Later weeks are added
-  // from the Timetable screen once the school confirms its calendar.
-  firstLoadEnd: "2026-12-30",
 } as const;
 
 export const PERIODS: Record<number, { start: string; end: string }> = {
@@ -87,25 +83,14 @@ export const TIMETABLE: { weekday: number; period: number; group: string }[] = [
 
 export const GRADES = [8, 9, 10, 11, 12] as const;
 
-// The revised sports allocation: block -> class -> sport.
-export const ROTATION: Record<number, Record<number, Sport>> = {
-  1: { 8: "Basketball", 9: "Basketball", 10: "Football", 11: "Volleyball", 12: "Football" },
-  2: { 8: "Football", 9: "Football", 10: "Volleyball", 11: "Basketball", 12: "Basketball" },
-  3: { 8: "Basketball", 9: "Basketball", 10: "Football", 11: "Volleyball", 12: "Volleyball" },
-  4: { 8: "Volleyball", 9: "Volleyball", 10: "Basketball", 11: "Football", 12: "Football" },
-};
+// KLUTCH's planned share of PET sessions over the whole programme, in percent.
+// Set on 30 Nov 2026, when Badminton (10–15%) replaced Football. The session
+// sheet decides which classes play what each week.
+export const SPORT_PLAN: Record<Sport, number> = { Basketball: 44, Volleyball: 44, Badminton: 12 };
 
 // The six-week curriculum, one entry per week of a block. Every block
-// restarts at week 1.
-export const CURRICULUM: Record<Sport, { code: string; lesson: string }[]> = {
-  Football: [
-    { code: "F1", lesson: "Short passing and receiving" },
-    { code: "F2", lesson: "Passing and shooting" },
-    { code: "F3", lesson: "Attacking and defending" },
-    { code: "F4", lesson: "Teamwork and tactics" },
-    { code: "F5", lesson: "Match day" },
-    { code: "F5", lesson: "Match day" },
-  ],
+// restarts at week 1. Drills are the coach's suggested activities that week.
+export const CURRICULUM: Record<Sport, { code: string; lesson: string; drills?: string[] }[]> = {
   Basketball: [
     { code: "B1", lesson: "Fun and Competition" },
     { code: "B1", lesson: "Circuit Training" },
@@ -122,7 +107,18 @@ export const CURRICULUM: Record<Sport, { code: string; lesson: string }[]> = {
     { code: "V2", lesson: "Teamwork & Communication (3-Touch Concept)" },
     { code: "V2", lesson: "Net Defense / Basic Blocking (Introduction to Net Play)" },
   ],
+  Badminton: [
+    { code: "BM1", lesson: "Grip, Ready Stance and Shuttle Control", drills: ["Grip Practice", "Shuttle Tapping", "Ready Stance"] },
+    { code: "BM1", lesson: "Footwork and Court Movement", drills: ["Shadow Footwork", "Six-Corner Movement"] },
+    { code: "BM2", lesson: "Serving (Low and High Serve)", drills: ["Low Serve", "High Serve"] },
+    { code: "BM2", lesson: "Overhead Clear and Drop Shot", drills: ["Overhead Clear", "Drop Shot"] },
+    { code: "BM3", lesson: "Net Play and Smash Basics", drills: ["Net Shots", "Smash Basics"] },
+    { code: "BM3", lesson: "Rally Games and Mini Tournament", drills: ["Rally Games", "Mini Tournament"] },
+  ],
 };
+
+/** The curriculum's suggested drills for a sport, in teaching order. */
+export const curriculumDrills = (sport: Sport) => [...new Set(CURRICULUM[sport].flatMap((step) => step.drills ?? []))];
 
 // General holidays and observances from the supplied calendar. They are
 // reminders only: the school confirms whether it is actually closed.
@@ -190,112 +186,5 @@ export function weekStart(week: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/**
- * The sport for a group in a block. A mixed group gets a sport only when all
- * its classes share one that block (Classes 8 and 9 always do); otherwise the
- * admin has to confirm which class's plan it follows.
- */
-export function sportFor(group: string, block: number): Sport | null {
-  const sports = new Set(gradesOf(group).map((g) => ROTATION[block]?.[g]));
-  const [only] = [...sports];
-  return sports.size === 1 && only ? only : null;
-}
-
 export const sessionCode = (date: string, period: number, group: string) =>
   `${PROGRAMME.code}-${date.replace(/-/g, "")}-P${period}-${group.replace(/\//g, "")}`;
-
-export interface PlannedSession {
-  code: string;
-  date: string;
-  period: number;
-  startTime: string;
-  endTime: string;
-  groupLabel: string;
-  grade: number | null;
-  teachingWeek: number;
-  block: number;
-  weekInBlock: number;
-  sport: Sport | null;
-  curriculumCode: string | null;
-  lesson: string | null;
-}
-
-/** The planned session for a timetable slot on a date, or null outside the programme. */
-export function planSession(
-  date: string,
-  slot: { period: number; group: string; startTime?: string; endTime?: string }
-): PlannedSession | null {
-  const week = teachingWeek(date);
-  if (!week) return null;
-  const block = blockOf(week);
-  const wib = weekInBlock(week);
-  const sport = sportFor(slot.group, block);
-  const step = sport ? CURRICULUM[sport][wib - 1] : null;
-  return {
-    code: sessionCode(date, slot.period, slot.group),
-    date,
-    period: slot.period,
-    startTime: slot.startTime ?? PERIODS[slot.period].start,
-    endTime: slot.endTime ?? PERIODS[slot.period].end,
-    groupLabel: slot.group,
-    grade: gradeOf(slot.group),
-    teachingWeek: week,
-    block,
-    weekInBlock: wib,
-    sport,
-    curriculumCode: step?.code ?? null,
-    lesson: step?.lesson ?? null,
-  };
-}
-
-// ---------- Who takes a session ----------
-// Coaches are assigned by sport: each block, a coach takes the classes playing
-// their sport. Where two coaches share a sport (two basketball coaches), that
-// block's classes for the sport are split between them in class order, so
-// each keeps the same sections for all six weeks. A coach counts from their
-// joining date until their end date.
-
-type CoachForPlan = Pick<Coach, "id" | "name" | "sport" | "status" | "joiningDate" | "endDate">;
-
-/** Active coaches of a sport working on a date, in name order. */
-export function coachesFor(sport: Sport, date: string, coaches: CoachForPlan[]): CoachForPlan[] {
-  return coaches
-    .filter(
-      (c) =>
-        c.sport === sport &&
-        c.status === "Active" &&
-        (!c.joiningDate || c.joiningDate <= date) &&
-        (!c.endDate || c.endDate >= date)
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-}
-
-type WeeklySlot = { weekday: number; period: number; groupLabel: string };
-
-const slotOrder = (a: WeeklySlot, b: WeeklySlot) =>
-  Math.min(...gradesOf(a.groupLabel)) - Math.min(...gradesOf(b.groupLabel)) ||
-  a.groupLabel.localeCompare(b.groupLabel, undefined, { numeric: true }) ||
-  a.weekday - b.weekday ||
-  a.period - b.period;
-
-/**
- * The coach for a session under the by-sport rule, or null when no coach has
- * that sport (or the session's sport isn't confirmed yet).
- */
-export function coachBySport(
-  session: { date: string; block: number; sport: Sport | null; groupLabel: string; period: number | null },
-  timetable: WeeklySlot[],
-  coaches: CoachForPlan[]
-): string | null {
-  if (!session.sport) return null;
-  const pool = coachesFor(session.sport, session.date, coaches);
-  if (pool.length <= 1) return pool[0]?.id ?? null;
-  const weekday = isoWeekday(session.date);
-  const shared = timetable.filter((t) => sportFor(t.groupLabel, session.block) === session.sport).sort(slotOrder);
-  const index = shared.findIndex(
-    (t) => t.weekday === weekday && t.period === session.period && t.groupLabel === session.groupLabel
-  );
-  if (index < 0) return pool[0].id; // an extra session outside the timetable
-  const share = Math.ceil(shared.length / pool.length);
-  return pool[Math.min(pool.length - 1, Math.floor(index / share))].id;
-}

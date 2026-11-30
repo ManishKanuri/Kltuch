@@ -11,7 +11,7 @@ import { PROGRAMME, sectionOf, teachingWeek } from "@/lib/programme";
 import type { Session } from "@/lib/types";
 import { BUCKET_HEX, Donut, DonutKey, GroupedBars } from "@/components/charts";
 import { Icon } from "@/components/icons";
-import { RecordDialog, SessionDetails, SessionStatusPill, coachesLabel } from "@/components/session";
+import { CoachNames, RecordDialog, SessionDetails, SessionStatusPill, coachesLabel } from "@/components/session";
 import {
   Card,
   Empty,
@@ -172,7 +172,9 @@ export default function SessionTracking() {
                     <SportLabel sport={s.sport} />
                   </Td>
                   <Td className="max-w-[18rem] truncate">{s.activity ?? s.lesson ?? <span className="text-muted">Not recorded</span>}</Td>
-                  <Td className={`font-semibold ${s.coachId || s.assistantCoachId ? "" : "text-muted"}`}>{coachesLabel(s, coachName)}</Td>
+                  <Td className="font-semibold">
+                    <CoachNames s={s} />
+                  </Td>
                   <Td align="center">
                     <DoneMark s={s} today={today} />
                   </Td>

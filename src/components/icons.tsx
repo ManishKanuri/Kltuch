@@ -36,6 +36,7 @@ export type IconName =
   | "filter"
   | "wave"
   | "football"
+  | "badminton"
   | "basketball"
   | "tennis"
   | "log-out"
@@ -267,11 +268,20 @@ const P: Record<IconName, React.ReactNode> = {
   wave: (
     <path d="M7 11V4a1.5 1.5 0 0 1 3 0v6m0-.5V3.2a1.5 1.5 0 0 1 3 0V10m0-.5V4.5a1.5 1.5 0 0 1 3 0V13c0 4-2.5 8-6.5 8S6 18 5 16l-1.5-3a1.6 1.6 0 0 1 2.8-1.5L7 13" />
   ),
+  // Tournaments can be any sport, Football included.
   football: (
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="m12 7 3 2.2-1.1 3.5h-3.8L9 9.2 12 7Z" />
       <path d="m12 7 .1-4M15 9.2l3.6-1.4M13.9 12.7l2.4 3M10.1 12.7l-2.4 3M9 9.2 5.4 7.8" />
+    </>
+  ),
+  // A shuttlecock: the cork below, the feathered skirt and its binding above.
+  badminton: (
+    <>
+      <path d="M9 17a3 3 0 0 0 6 0Z" />
+      <path d="M9 17 5 4h14l-4 13" />
+      <path d="M10.4 4l.8 13M13.6 4l-.8 13M6.5 9h11" />
     </>
   ),
   basketball: (

@@ -19,19 +19,7 @@ import type {
   TimetableSlot,
 } from "./types";
 import { OPEN_ACCESS } from "./access";
-import { addDays, isoWeekday } from "./dates";
-import {
-  CURRICULUM,
-  PERIODS,
-  PROGRAMME,
-  blockOf,
-  coachBySport,
-  gradeOf,
-  planSession,
-  sessionCode,
-  teachingWeek,
-  weekInBlock,
-} from "./programme";
+import { PERIODS, PROGRAMME, blockOf, gradeOf, sessionCode, teachingWeek, weekInBlock } from "./programme";
 import type { ModuleKey } from "./nav";
 import { createClient } from "./supabase/client";
 import type { Database } from "./supabase/database.types";
@@ -215,9 +203,7 @@ interface StoreShape {
   // actions: each shows its change at once and resolves true once the
   // database has saved it. On failure the change is undone and a toast says so.
   updateSession: (id: string, patch: SessionPatch) => Promise<boolean>;
-  addSessions: (from: string, to: string) => Promise<{ created: number; skipped: number } | null>;
   addExtraSession: (s: ExtraSession) => Promise<boolean>;
-  reassignBySport: (from: string) => Promise<number | null>;
   addCoach: (c: CoachPatch & { name: string }) => Promise<boolean>;
   updateCoach: (id: string, patch: CoachPatch) => Promise<boolean>;
   setAttendance: (coachId: string, date: string, mark: AttendanceMark) => Promise<boolean>;
@@ -539,112 +525,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sessions, supabase, saveUpdate]
   );
 
-  // The weekly timetable in the shape the by-sport rule reads.
-  const timetable = useMemo(
-    () => slots.map((s) => ({ weekday: s.weekday, period: s.period, groupLabel: s.groupLabel })),
-    [slots]
-  );
-
-  // The latest data, for actions that run straight after another save (a coach
-  // edit followed by a reassignment) and must not see the state from before it.
-  const latest = useRef({ sessions, coaches, timetable });
-  useEffect(() => {
-    latest.current = { sessions, coaches, timetable };
-  }, [sessions, coaches, timetable]);
-
-  // Gives every session from a date on that nobody has reported yet its coach
-  // by the by-sport rule, e.g. after a coach's sport or joining date changes.
-  // Reported sessions keep the coach who delivered them. Returns how many changed.
-  const reassignBySport = useCallback(
-    async (from: string) => {
-      const { sessions, coaches, timetable } = latest.current;
-      const changes = new Map<string | null, string[]>();
-      for (const s of sessions) {
-        if (s.status !== "Not reported" || s.date < from) continue;
-        const coachId = coachBySport(s, timetable, coaches);
-        if (coachId !== s.coachId) changes.set(coachId, [...(changes.get(coachId) ?? []), s.id]);
-      }
-      if (!changes.size) return 0;
-      const before = sessions;
-      const target = new Map([...changes].flatMap(([coachId, ids]) => ids.map((id) => [id, coachId] as const)));
-      setSessions((prev) => prev.map((s) => (target.has(s.id) ? { ...s, coachId: target.get(s.id)! } : s)));
-      let changed = 0;
-      for (const [coachId, ids] of changes) {
-        // Short batches keep each request's list of ids within URL limits.
-        for (let i = 0; i < ids.length; i += 100) {
-          const { data, error } = await supabase
-            .from("pet_sessions")
-            .update({ coach_id: coachId })
-            .in("id", ids.slice(i, i + 100))
-            .select("id");
-          if (error) {
-            setSessions(before);
-            saveFailed("reassign the sessions", error);
-            return null;
-          }
-          changed += data.length;
-        }
-      }
-      return changed;
-    },
-    [supabase, saveFailed]
-  );
-
-  // Adds a session for every timetable slot between two dates, within the
-  // programme's 24 weeks, each with its coach by sport. Sessions that already
-  // exist are skipped (each has a unique code), so running it again is safe.
-  const addSessions = useCallback(
-    async (from: string, to: string) => {
-      if (!school) return null;
-      const rows: Tables["pet_sessions"]["Insert"][] = [];
-      for (let date = from; date <= to; date = addDays(date, 1)) {
-        for (const slot of slots.filter((s) => s.weekday === isoWeekday(date))) {
-          const plan = planSession(date, {
-            period: slot.period,
-            group: slot.groupLabel,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-          });
-          if (!plan) continue;
-          rows.push({
-            code: plan.code,
-            school_id: school.id,
-            slot_id: slot.id,
-            date,
-            period: plan.period,
-            start_time: plan.startTime,
-            end_time: plan.endTime,
-            group_label: plan.groupLabel,
-            grade: plan.grade,
-            teaching_week: plan.teachingWeek,
-            block: plan.block,
-            week_in_block: plan.weekInBlock,
-            sport: plan.sport,
-            curriculum_code: plan.curriculumCode,
-            lesson: plan.lesson,
-            coach_id: coachBySport(plan, timetable, coaches),
-          });
-        }
-      }
-      let created = 0;
-      for (let i = 0; i < rows.length; i += 500) {
-        const { data, error } = await supabase
-          .from("pet_sessions")
-          .upsert(rows.slice(i, i + 500), { onConflict: "code", ignoreDuplicates: true })
-          .select("*");
-        if (error) {
-          // Earlier batches may have saved; running it again skips those.
-          saveFailed("add all the sessions", error);
-          return null;
-        }
-        created += data.length;
-        setSessions((prev) => data.reduce((list, row) => upsertById(list, mapSession(row)), prev));
-      }
-      return { created, skipped: rows.length - created };
-    },
-    [school, slots, timetable, coaches, supabase, saveFailed]
-  );
-
   // A session added by hand. Like a row added to the session sheet, it has a
   // date, class, sport and coaches, and a period only if one is given; it
   // appears in the sheet on its next sync.
@@ -885,6 +765,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [coaches]
   );
 
+  // The school and the coaches see the current team only. An inactive coach is
+  // left off every list and off the sessions they took; the other coach on such
+  // a session stays and is shown as its coach. Admins see everyone.
+  const teamOnly = role !== "admin";
+  const shownCoaches = useMemo(
+    () => (teamOnly ? sortedCoaches.filter((c) => c.status === "Active") : sortedCoaches),
+    [teamOnly, sortedCoaches]
+  );
+  const shownSessions = useMemo(() => {
+    if (!teamOnly) return sessions;
+    const gone = new Set(coaches.filter((c) => c.status !== "Active").map((c) => c.id));
+    if (!gone.size) return sessions;
+    const keep = (id: string | null) => (id && !gone.has(id) ? id : null);
+    return sessions.map((s) => {
+      const lead = keep(s.coachId);
+      const assist = keep(s.assistantCoachId);
+      if (lead === s.coachId && assist === s.assistantCoachId) return s;
+      return { ...s, coachId: lead ?? assist, assistantCoachId: lead ? assist : null };
+    });
+  }, [teamOnly, sessions, coaches]);
+
   const coachName = useCallback(
     (id: string | null) => (id ? (coaches.find((c) => c.id === id)?.name ?? "Unknown coach") : "Unassigned"),
     [coaches]
@@ -895,13 +796,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // one picked on the start screen, or (for an admin previewing) any coach.
   const viewerCoachId = OPEN_ACCESS ? (viewer?.coachId ?? "") : actualCoachId;
   const currentCoachId =
-    (role === "coach" ? viewerCoachId : "") || previewCoachId || viewerCoachId || sortedCoaches[0]?.id || "";
+    (role === "coach" ? viewerCoachId : "") || previewCoachId || viewerCoachId || shownCoaches[0]?.id || "";
 
   const status: StartupStatus = (() => {
     if (profileStatus !== "ready") return profileStatus;
     if (dataStatus !== "ready") return dataStatus;
     if (!viewerRead) return "loading";
-    if (OPEN_ACCESS && (!viewer || (viewer.role === "coach" && !coaches.some((c) => c.id === viewer.coachId)))) {
+    // A device left on a coach who has since gone inactive picks again.
+    if (
+      OPEN_ACCESS &&
+      (!viewer || (viewer.role === "coach" && !coaches.some((c) => c.id === viewer.coachId && c.status === "Active")))
+    ) {
       return "choose";
     }
     return "ready";
@@ -923,18 +828,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       signOut,
       school,
       schools,
-      coaches: sortedCoaches,
+      coaches: shownCoaches,
       slots,
-      sessions,
+      sessions: shownSessions,
       attendance,
       events,
       requests,
       status,
       live,
       updateSession,
-      addSessions,
       addExtraSession,
-      reassignBySport,
       addCoach,
       updateCoach,
       setAttendance: setAttendanceMark,
@@ -961,18 +864,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       signOut,
       school,
       schools,
-      sortedCoaches,
+      shownCoaches,
       slots,
-      sessions,
+      shownSessions,
       attendance,
       events,
       requests,
       status,
       live,
       updateSession,
-      addSessions,
       addExtraSession,
-      reassignBySport,
       addCoach,
       updateCoach,
       setAttendanceMark,

@@ -14,7 +14,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PROGRAMME, blockOf, teachingWeek, weekInBlock } from "./programme";
 import { groupFrom, isIsoDate, parseSport, parseStatus, remarksAreReason } from "./sheet";
-import type { SessionStatus } from "./types";
+import { SPORTS, type SessionStatus } from "./types";
 import type { Database } from "./supabase/database.types";
 
 type Db = SupabaseClient<Database>;
@@ -237,7 +237,7 @@ function readRow(raw: IncomingRow, coachByName: Map<string, string>): Wanted | s
   if (!group) return "CLASS and SECTION don't name a class (for example 8 and G).";
 
   const sport = parseSport(str(raw.sport));
-  if (!sport) return `"${str(raw.sport)}" isn't a sport in the dashboard yet (Football, Basketball or Volleyball).`;
+  if (!sport) return `"${str(raw.sport)}" isn't a sport in the dashboard yet (${SPORTS.join(", ")}).`;
 
   const status = parseStatus(str(raw.status));
   if (!status) return `"${str(raw.status)}" isn't a status. Use Done, Not Done, Cancelled, Postponed or Holiday, or leave it blank.`;

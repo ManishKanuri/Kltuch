@@ -21,10 +21,15 @@ Live: https://kltuch.vercel.app
     analytics, Onboarding.
   - Curriculum, Tournaments & Events, and, once sign-in is on, User Management
     (approving access).
-- **School** views only: Dashboard (programme progress, missed sessions and why,
-  this week and coming up), Session Tracking, Curriculum, Tournaments & Events,
-  Coaches (name, sport, classes, qualifications, phone). It never sees coach
-  attendance or KLUTCH's remarks.
+- **School** views only: Dashboard (programme progress, the planned sport mix,
+  week by week, skills practised, every section's season so far, sports each
+  class played, missed sessions and why, this week and coming up), Session
+  Tracking, Tournaments & Events, Coaches (name, sport, classes,
+  qualifications, phone). It never sees coach attendance, KLUTCH's remarks or
+  the curriculum.
+- **Inactive coaches** (Coach Management > Onboarding) disappear from the
+  school and coach views, including the sessions they took (the other coach on
+  each stays). Admins still see them, lighter.
 - **Coach** views only: My Week, Session Tracking, Curriculum, Tournaments &
   Events. Admins record sessions and attendance.
 
@@ -89,24 +94,23 @@ stay in step both ways (see "The session sheet" below). Each session has:
 Sessions are in the dashboard for 2–28 November, the weeks in the sheet.
 Later weeks get added in the sheet (or the dashboard) once they're planned.
 In November the sheet shows each class alternating Basketball and Volleyball
-week by week. The six-week rotation and curriculum in `src/lib/programme.ts`,
-shown on the Curriculum page, are the earlier plan and are still to be updated.
+week by week. The sheet decides which class plays which sport; there is no
+rotation in the code any more.
 
-The earlier plan in `src/lib/programme.ts`:
+The sports are Basketball, Volleyball and Badminton (Badminton replaced
+Football on 30 Nov 2026). `src/lib/programme.ts` holds:
 
+- the planned sport mix (`SPORT_PLAN`: Basketball 44%, Volleyball 44%,
+  Badminton 12%), shown on the dashboard beside what each sport has completed;
+- the six-week curriculum per sport, with Badminton's suggested drills, which
+  the record forms suggest and the sheet's DRILLS/ACTIVITY list receives;
 - the master PET timetable (45 weekly slots; a slash pair such as 10J/10L is one
   session), with periods and times from the school's timetable PDF;
-- the sports rotation (four blocks of six weeks: Football, Basketball,
-  Volleyball) and the six-week curriculum codes and lessons;
-- **coaches by sport** ("Assign by sport" on Onboarding): each block, a coach
-  takes the classes playing their sport, and a coach counts only from their
-  joining date (`coachBySport`);
 - reference holidays, which are reminders only.
 
 Sessions from the sheet get codes such as `JGS-20261102-8G`. Older ones keep
-`JGS-20261102-P8-8D`, and extra sessions get `-X1`, `-X2`. Session Management >
-Weekly timetable still follows the earlier timetable and rotation, so add new
-weeks in the sheet until the new plan is in `programme.ts`.
+`JGS-20261102-P8-8D`, and extra sessions get `-X1`, `-X2`. Add new weeks in
+the sheet.
 
 A session counts as **due** once its date has passed, or on the day once it's
 recorded, and the **delivery rate** is completed out of due

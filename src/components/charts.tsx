@@ -27,6 +27,10 @@ export const BUCKET_LABEL: Record<Bucket, string> = {
   Upcoming: "Still to come",
 };
 
+// A holiday is no class at all, so it sits apart from the outcomes above but is
+// checked with them (ΔE ≥ 14 against each for every colour vision).
+export const HOLIDAY_HEX = "#8B5CF6";
+
 // Completed against scheduled, as on the deck's weekly trend and coach charts.
 export const PAIR_HEX = { done: "#0A4FD0", planned: "#B9D3FF" };
 
@@ -53,12 +57,12 @@ function ViewToggle({ table, onChange }: { table: boolean; onChange: (table: boo
   );
 }
 
-const niceMax = (n: number) => {
-  if (n <= 5) return 5;
-  if (n <= 10) return 10;
-  const step = n <= 40 ? 5 : n <= 100 ? 10 : n <= 250 ? 25 : 50;
-  return Math.ceil(n / step) * step;
-};
+/** A scale to just above n, with four or five round ticks (0, 10, 20 … rather than 0, 13, 25 …). */
+function niceScale(n: number) {
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((st) => Math.ceil(n / st) <= 5) ?? 1000;
+  const max = Math.max(step, Math.ceil(n / step) * step);
+  return { max, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step) };
+}
 
 // ---------------- Donut ----------------
 export interface Segment {
@@ -74,12 +78,15 @@ export function Donut({
   size = 176,
   thickness = 24,
   label,
+  format = (v) => String(v),
 }: {
   segments: Segment[];
   center?: React.ReactNode;
   size?: number;
   thickness?: number;
   label: string;
+  /** How a hovered segment's value reads in the centre, e.g. as a percentage. */
+  format?: (value: number) => string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const total = segments.reduce((n, s) => n + s.value, 0);
@@ -113,7 +120,7 @@ export function Donut({
                 onMouseLeave={() => setHover(null)}
                 className="cursor-default transition-[stroke-width]"
               >
-                <title>{`${s.label}: ${s.value} (${Math.round((s.value / total) * 100)}%)`}</title>
+                <title>{`${s.label}: ${format(s.value)}`}</title>
               </circle>
             );
             offset += len;
@@ -123,7 +130,7 @@ export function Donut({
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         {hovered ? (
           <>
-            <span className="text-[1.75rem] font-black leading-none tabular-nums text-content">{hovered.value}</span>
+            <span className="text-[1.75rem] font-black leading-none tabular-nums text-content">{format(hovered.value)}</span>
             <span className="mt-1 max-w-[70%] text-[12.5px] font-semibold leading-tight text-muted">{hovered.label}</span>
           </>
         ) : (
@@ -182,8 +189,7 @@ export function GroupedBars({
 }) {
   const [table, setTable] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
-  const max = niceMax(Math.max(1, ...groups.flatMap((g) => g.values)));
-  const ticks = [0, max / 4, max / 2, (3 * max) / 4, max].map((t) => Math.round(t));
+  const { max, ticks } = niceScale(Math.max(1, ...groups.flatMap((g) => g.values)));
   // Narrower bars when there are many, so a small panel still fits them all.
   const bars = groups.length * series.length;
   const barW = bars > 10 ? 14 : bars > 6 ? 20 : series.length > 1 ? 26 : 40;
@@ -308,7 +314,7 @@ export function HBars({
   color = "linear-gradient(90deg,#1D6CF0,#4F95FF)",
   empty = "Nothing to show yet.",
 }: {
-  rows: { label: string; value: number; display?: string; sub?: string }[];
+  rows: { label: string; value: number; display?: string; sub?: string; color?: string }[];
   max?: number;
   color?: string;
   empty?: string;
@@ -316,17 +322,18 @@ export function HBars({
   const top = max ?? Math.max(1, ...rows.map((r) => r.value));
   if (!rows.length) return <p className="py-4 text-[14px] text-muted">{empty}</p>;
   return (
-    <ul className="space-y-3.5">
+    // One set of columns for every row (subgrid), so all bars start at the same point.
+    <ul className="grid grid-cols-[fit-content(7.5rem)_1fr_auto] gap-x-3 gap-y-3.5 sm:grid-cols-[fit-content(11rem)_1fr_auto]">
       {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[minmax(5rem,auto)_1fr_auto] items-center gap-3">
+        <li key={`${r.label}|${r.sub ?? ""}`} className="col-span-3 grid grid-cols-subgrid items-center">
           <span className="text-[14.5px] font-semibold text-content">
             {r.label}
             {r.sub && <span className="block text-[12px] font-medium text-muted">{r.sub}</span>}
           </span>
           <div className="h-5 overflow-hidden rounded-[6px] bg-[#EEF2F8]">
-            <div className="h-full rounded-[6px]" style={{ width: `${Math.min(100, (r.value / top) * 100)}%`, background: color }} />
+            <div className="h-full rounded-[6px]" style={{ width: `${Math.min(100, (r.value / top) * 100)}%`, background: r.color ?? color }} />
           </div>
-          <span className="w-14 text-right text-[14.5px] font-bold tabular-nums text-content">{r.display ?? r.value}</span>
+          <span className="min-w-[2.5rem] text-right text-[14.5px] font-bold tabular-nums text-content">{r.display ?? r.value}</span>
         </li>
       ))}
     </ul>
@@ -404,6 +411,242 @@ export function StackedRows({ rows, buckets = BUCKETS }: { rows: StackedRow[]; b
                       className={`h-full ${idx === 0 ? "rounded-l-[5px]" : ""} ${idx === shown.length - 1 ? "rounded-r-[5px]" : ""}`}
                       style={{ flexGrow: r.tally[b], flexBasis: 0, minWidth: 2, background: BUCKET_HEX[b] }}
                     />
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Stacked columns ----------------
+export interface Series {
+  label: string;
+  color: string;
+}
+
+/**
+ * One column per group (a teaching week), split bottom-up by series, with the
+ * group's total on top. Segments are separated by a 2px gap and only the top
+ * one is rounded, so every column stands square on the baseline.
+ */
+export function StackedColumns({
+  groups,
+  series,
+  height = 190,
+  tableHeading = "",
+  totalLabel = "Total",
+}: {
+  groups: BarGroup[];
+  series: Series[];
+  height?: number;
+  tableHeading?: string;
+  totalLabel?: string;
+}) {
+  const [table, setTable] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  const sum = (g: BarGroup) => g.values.reduce((n, v) => n + v, 0);
+  const { max, ticks } = niceScale(Math.max(1, ...groups.map(sum)));
+  const colW = groups.length > 16 ? 16 : groups.length > 8 ? 26 : 44;
+  const TOP = 22;
+  const focus = hover !== null ? groups[hover] : null;
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <Legend items={series} />
+        <ViewToggle table={table} onChange={setTable} />
+      </div>
+      {table ? (
+        <div className="scrollbar-thin overflow-x-auto">
+          <table className="w-full border-collapse text-[14px] tabular-nums">
+            <thead>
+              <tr className="border-b border-line text-left text-[13px] text-muted">
+                <th className="py-2 pr-3 font-semibold">{tableHeading}</th>
+                {series.map((s) => (
+                  <th key={s.label} className="px-2 py-2 text-right font-semibold">
+                    {s.label}
+                  </th>
+                ))}
+                <th className="px-2 py-2 text-right font-semibold">{totalLabel}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.label} className="border-b border-line/60">
+                  <td className="py-1.5 pr-3 text-content">
+                    {g.label} {g.sub && <span className="text-muted">{g.sub}</span>}
+                  </td>
+                  {g.values.map((v, i) => (
+                    <td key={i} className="px-2 py-1.5 text-right font-semibold">
+                      {v}
+                    </td>
+                  ))}
+                  <td className="px-2 py-1.5 text-right font-bold">{sum(g)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
+          <div aria-live="polite" className="mb-2 min-h-[22px] text-[13px] text-muted">
+            {focus ? (
+              <>
+                <span className="font-bold text-content">
+                  {focus.label} {focus.sub}
+                </span>
+                {series.map((s, i) =>
+                  focus.values[i] ? (
+                    <span key={s.label} className="ml-3 whitespace-nowrap">
+                      {s.label}: <span className="font-bold tabular-nums text-content">{focus.values[i]}</span>
+                    </span>
+                  ) : null
+                )}
+              </>
+            ) : (
+              "Hover or tap a column for its numbers."
+            )}
+          </div>
+          <div className="flex gap-2">
+            <div className="relative w-7 shrink-0 text-[12px] tabular-nums text-muted" style={{ height, marginTop: TOP }}>
+              {ticks.map((t) => (
+                <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: height - (t / max) * height }}>
+                  {t}
+                </span>
+              ))}
+            </div>
+            <div className="relative min-w-0 flex-1">
+              {ticks.map((t) => (
+                <div key={t} className="absolute inset-x-0 border-t border-line/80" style={{ top: TOP + height - (t / max) * height }} />
+              ))}
+              <div className="scrollbar-thin relative overflow-x-auto">
+                <div className="flex min-w-max items-end justify-around gap-1" style={{ height: TOP + height + 44 }}>
+                  {groups.map((g, gi) => {
+                    const total = sum(g);
+                    const parts = g.values.map((v, i) => ({ v, color: series[i].color })).filter((p) => p.v > 0);
+                    return (
+                      <button
+                        key={g.label}
+                        type="button"
+                        onMouseEnter={() => setHover(gi)}
+                        onMouseLeave={() => setHover((h) => (h === gi ? null : h))}
+                        onFocus={() => setHover(gi)}
+                        onBlur={() => setHover((h) => (h === gi ? null : h))}
+                        aria-label={`${g.label} ${g.sub ?? ""}: ${series.map((s, i) => `${s.label} ${g.values[i]}`).join(", ")}`}
+                        className="flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-klutch-blue"
+                      >
+                        <div className={`flex flex-col items-center transition-opacity ${hover !== null && hover !== gi ? "opacity-55" : ""}`} style={{ width: colW }}>
+                          <span className="mb-1 text-[12.5px] font-bold tabular-nums text-content">{total}</span>
+                          <div className="flex w-full flex-col-reverse gap-[2px]" style={{ height: (total / max) * height }}>
+                            {parts.map((p, i) => (
+                              <div
+                                key={i}
+                                className={i === parts.length - 1 ? "rounded-t-[4px]" : ""}
+                                style={{ flexGrow: p.v, flexBasis: 0, minHeight: 2, background: p.color }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <span className="mt-2 h-[34px] whitespace-nowrap text-center text-[13px] font-bold leading-tight text-content">
+                          {g.label}
+                          {g.sub && <span className="block text-[11.5px] font-medium text-muted">{g.sub}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Split bars ----------------
+/**
+ * One horizontal bar per row on a shared scale, split by series, with each
+ * part's count written beneath it so no value depends on colour alone.
+ */
+export function SplitBars({
+  rows,
+  series,
+  empty = "Nothing to show yet.",
+  tableHeading = "",
+}: {
+  rows: BarGroup[];
+  series: Series[];
+  empty?: string;
+  tableHeading?: string;
+}) {
+  const [table, setTable] = useState(false);
+  const sum = (r: BarGroup) => r.values.reduce((n, v) => n + v, 0);
+  const max = Math.max(1, ...rows.map(sum));
+  if (!rows.length || rows.every((r) => sum(r) === 0)) return <p className="py-4 text-[14px] text-muted">{empty}</p>;
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Legend items={series} />
+        <ViewToggle table={table} onChange={setTable} />
+      </div>
+      {table ? (
+        <div className="scrollbar-thin overflow-x-auto">
+          <table className="w-full border-collapse text-[14px] tabular-nums">
+            <thead>
+              <tr className="border-b border-line text-left text-[13px] text-muted">
+                <th className="py-2 pr-3 font-semibold">{tableHeading}</th>
+                {series.map((s) => (
+                  <th key={s.label} className="px-2 py-2 text-right font-semibold">
+                    {s.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className="border-b border-line/60">
+                  <td className="py-1.5 pr-3 text-content">{r.label}</td>
+                  {r.values.map((v, i) => (
+                    <td key={i} className="px-2 py-1.5 text-right font-semibold">
+                      {v}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="space-y-4">
+          {rows.map((r) => {
+            const total = sum(r);
+            const parts = r.values.map((v, i) => ({ v, s: series[i] })).filter((p) => p.v > 0);
+            return (
+              <li key={r.label}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[14px]">
+                  <span className="font-bold text-content">{r.label}</span>
+                  <span className="text-[13px] font-bold tabular-nums text-content">{total}</span>
+                </div>
+                <div className="flex h-3.5 gap-[2px]" style={{ width: `${(total / max) * 100}%` }}>
+                  {parts.map((p, idx) => (
+                    <div
+                      key={p.s.label}
+                      title={`${p.s.label}: ${p.v}`}
+                      className={`h-full ${idx === 0 ? "rounded-l-[4px]" : ""} ${idx === parts.length - 1 ? "rounded-r-[4px]" : ""}`}
+                      style={{ flexGrow: p.v, flexBasis: 0, minWidth: 2, background: p.s.color }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-1 flex flex-wrap gap-x-3 text-[12.5px] text-muted">
+                  {parts.map((p) => (
+                    <span key={p.s.label}>
+                      {p.s.label} <b className="tabular-nums text-content">{p.v}</b>
+                    </span>
                   ))}
                 </div>
               </li>

@@ -26,22 +26,16 @@ export interface School {
   houses: string[]; // for the inter-house points table
 }
 
-export type Sport = "Football" | "Basketball" | "Volleyball";
+// Badminton replaced Football in the programme on 30 Nov 2026. The database
+// still knows "Football" (an enum value can't be dropped), but no session uses it.
+export type Sport = "Basketball" | "Volleyball" | "Badminton";
 
-export const SPORTS: Sport[] = ["Football", "Basketball", "Volleyball"];
+export const SPORTS: Sport[] = ["Basketball", "Volleyball", "Badminton"];
 
-// Categorical brand hue per sport (paired with icon + label everywhere).
-// Theme-aware: resolves to the brighter on-dark variant in dark mode.
-export const SPORT_COLOR: Record<Sport, string> = {
-  Football: "rgb(var(--hue-blue))",
-  Basketball: "rgb(var(--hue-orange))",
-  Volleyball: "rgb(var(--hue-lime))",
-};
-
-export const SPORT_ICON: Record<Sport, "football" | "basketball" | "volleyball"> = {
-  Football: "football",
+export const SPORT_ICON: Record<Sport, "basketball" | "volleyball" | "badminton"> = {
   Basketball: "basketball",
   Volleyball: "volleyball",
+  Badminton: "badminton",
 };
 
 // One weekly PET slot from the school's timetable. The coach assigned here is

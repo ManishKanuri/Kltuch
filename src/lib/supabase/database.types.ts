@@ -953,7 +953,7 @@ export type Database = {
       gender: "Female" | "Male"
       role: "admin" | "coach" | "school"
       session_status: "Done" | "Pending" | "Cancelled"
-      sport: "Football" | "Basketball" | "Tennis" | "Volleyball"
+      sport: "Football" | "Basketball" | "Tennis" | "Volleyball" | "Badminton"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1097,7 +1097,7 @@ export const Constants = {
       gender: ["Female", "Male"],
       role: ["admin", "coach", "school"],
       session_status: ["Done", "Pending", "Cancelled"],
-      sport: ["Football", "Basketball", "Tennis", "Volleyball"],
+      sport: ["Football", "Basketball", "Tennis", "Volleyball", "Badminton"],
     },
   },
 } as const

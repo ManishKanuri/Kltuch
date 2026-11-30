@@ -102,7 +102,14 @@ function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; 
       }`}
     >
       <div className="px-4 pb-5 pt-5">
-        <Image src="/brand/logo-k.png" alt="KLUTCH SportsEd" width={84} height={90} priority className="ml-[4.25rem] h-[104px] w-auto" />
+        <Image
+          src="/brand/logo-k.png"
+          alt="KLUTCH SportsEd"
+          width={84}
+          height={90}
+          priority
+          className="ml-[4.25rem] h-[104px] w-auto [@media(max-height:760px)]:ml-[5rem] [@media(max-height:760px)]:h-[76px]"
+        />
         <div className="mt-2.5 text-center text-[15.5px] font-extrabold tracking-[0.005em]">
           <span className="text-klutch-orange">SPORTS</span>
           <span className="text-white">.</span>
@@ -124,7 +131,7 @@ function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; 
                   <button
                     onClick={() => onGo(item.key)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`relative flex w-full items-center gap-4 rounded-lg py-3 pl-7 pr-2 text-left text-[17.5px] leading-snug transition-colors ${
+                    className={`relative flex w-full items-center gap-4 rounded-lg py-3 pl-7 pr-2 text-left text-[17.5px] leading-snug transition-colors [@media(max-height:760px)]:py-2.5 ${
                       isActive
                         ? "font-bold text-white before:absolute before:bottom-1 before:left-0 before:top-1 before:w-[7px] before:rounded-[3px] before:bg-klutch-orange"
                         : "text-white/90 hover:bg-white/[0.06] hover:text-white"
@@ -141,25 +148,27 @@ function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; 
       </nav>
       <div className="mx-6 border-t border-white/30" />
 
-      <div className="flex-1" />
       <SidebarArt />
     </aside>
   );
 }
 
-// The deck's athletes and swooshes at the foot of the sidebar. Decorative,
-// and hidden on short screens so the menu keeps its room.
+// The deck's athletes and swooshes at the foot of the sidebar. One drawing,
+// so it scales as a whole into whatever height the menu leaves: full size on
+// tall screens, smaller on short laptop screens, never hidden. It hugs the
+// bottom-right corner; the lime band runs on past the left so it still meets
+// the edge when the drawing shrinks.
 function SidebarArt() {
   return (
-    <div aria-hidden className="pointer-events-none relative h-60 shrink-0 [@media(max-height:720px)]:hidden">
-      <svg className="absolute bottom-0 right-0 h-full w-full" viewBox="0 0 272 240" preserveAspectRatio="none">
-        <path d="M0 226 C 90 214, 200 150, 272 60 L 272 82 C 205 170, 100 236, 0 240 Z" fill="#B3F000" />
+    <div aria-hidden className="pointer-events-none relative mt-auto min-h-[7.5rem] max-h-[16.75rem] flex-1">
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 -28 272 268" preserveAspectRatio="xMaxYMax meet">
+        <path d="M-120 242 L0 226 C 90 214, 200 150, 272 60 L 272 82 C 205 170, 100 236, 0 240 L-120 245 Z" fill="#B3F000" />
         <path d="M70 240 C 160 212, 232 150, 272 96 L 272 124 C 236 175, 172 226, 108 240 Z" fill="#006CF6" />
         <path d="M128 240 C 196 212, 246 170, 272 136 L 272 160 C 248 192, 206 226, 160 240 Z" fill="#FF8900" />
+        <image href="/brand/athlete-orange.svg" x="12" y="96" width="78" height="120" preserveAspectRatio="xMinYMax meet" />
+        <image href="/brand/athlete-blue.svg" x="104" y="56" width="92" height="112" preserveAspectRatio="xMinYMax meet" />
+        <image href="/brand/athlete-lime.svg" x="168" y="-24" width="94" height="112" preserveAspectRatio="xMinYMax meet" />
       </svg>
-      <img src="/brand/athlete-orange.svg" alt="" className="absolute bottom-6 left-3 h-[7.5rem] w-auto" />
-      <img src="/brand/athlete-blue.svg" alt="" className="absolute bottom-[4.5rem] left-[6.5rem] h-28 w-auto" />
-      <img src="/brand/athlete-lime.svg" alt="" className="absolute bottom-[9.5rem] left-[10.5rem] h-28 w-auto" />
     </div>
   );
 }
@@ -329,11 +338,17 @@ function AccountMenu({
         className="flex items-center gap-1.5 rounded-full bg-white/[0.07] py-1 pl-1 pr-1.5 hover:bg-white/[0.13]"
       >
         <span className="flex h-[50px] w-[50px] items-center justify-center rounded-full border-[2.5px] border-white bg-klutch-navy">
-          <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white text-klutch-navy">
-            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden fill="currentColor">
-              <circle cx="12" cy="8" r="4.2" />
-              <path d="M4 20.5c0-4.2 3.6-7 8-7s8 2.8 8 7z" />
-            </svg>
+          <span className="flex h-[38px] w-[38px] items-center justify-center overflow-hidden rounded-full bg-white text-klutch-navy">
+            {role === "school" ? (
+              // The school's own emblem stands in for the avatar in its view.
+              // eslint-disable-next-line @next/next/no-img-element -- a small fixed asset
+              <img src="/brand/jgs-emblem.png" alt="" width={30} height={18} className="w-[30px]" />
+            ) : (
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden fill="currentColor">
+                <circle cx="12" cy="8" r="4.2" />
+                <path d="M4 20.5c0-4.2 3.6-7 8-7s8 2.8 8 7z" />
+              </svg>
+            )}
           </span>
         </span>
         <span className="hidden max-w-[11rem] truncate rounded-full bg-[#0A2147] px-4 py-1.5 text-[16.5px] font-bold sm:block">{who}</span>
@@ -408,7 +423,7 @@ function ViewChooser() {
         <ChoiceButton
           icon="school"
           title={PROGRAMME.displayName}
-          body="View the programme: delivery, curriculum, tournaments and coaches."
+          body="View the programme: delivery, sessions, tournaments and coaches."
           onClick={() => chooseView("school")}
         />
         <div className="rounded-2xl border border-line p-4">

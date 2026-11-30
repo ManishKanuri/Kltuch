@@ -1,14 +1,15 @@
 "use client";
 
 // Coaches Information (deck page 16): the coaching team at JGS. Admins and
-// the school see it; attendance stays with KLUTCH.
+// the school see it; attendance stays with KLUTCH. Admins also see inactive
+// coaches, after the team and lighter; the school never gets them.
 
 import { useStore } from "@/lib/store";
 import { todayISO } from "@/lib/dates";
 import { PROGRAMME, teachingWeek } from "@/lib/programme";
 import { SPORTS, SPORT_ICON } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import { Avatar, BannerTitle, Card, LinkButton, PageHeader, SPORT_HEX, StatTile, TileRow } from "@/components/ui";
+import { Avatar, BannerTitle, Card, LinkButton, PageHeader, Pill, SPORT_HEX, StatTile, TileRow } from "@/components/ui";
 import { byClass, sessionClass, takes } from "./shared";
 
 export default function CoachesInfo() {
@@ -17,6 +18,7 @@ export default function CoachesInfo() {
   const week = teachingWeek(today);
   const isAdmin = role === "admin";
   const active = coaches.filter((c) => c.status === "Active");
+  const inactive = isAdmin ? coaches.filter((c) => c.status !== "Active") : [];
   const sportsCovered = SPORTS.filter((s) => active.some((c) => c.sport === s));
 
   return (
@@ -24,7 +26,7 @@ export default function CoachesInfo() {
       <PageHeader icon="users" title="Coaches Information" sub="Meet the KLUTCH coaching team at JGS." school />
 
       <TileRow cols={4}>
-        <StatTile label="Total coaches" value={active.length} icon="users" tone="blue" />
+        <StatTile label="Total coaches" value={active.length} sub={inactive.length ? `${inactive.length} inactive` : undefined} icon="users" tone="blue" />
         <StatTile label="Weekly sessions" value={slots.length} icon="calendar" tone="green" />
         <StatTile label="Sports covered" value={sportsCovered.length} sub={sportsCovered.join(" | ")} icon="layers" tone="orange" />
         <StatTile label="Programme period" value={<span className="whitespace-nowrap text-[1.125rem]">{PROGRAMME.periodLabel}</span>} icon="clipboard" tone="blue" />
@@ -36,17 +38,25 @@ export default function CoachesInfo() {
           <p className="p-5 text-[15px] text-muted">No coaches yet.</p>
         ) : (
           <ul className="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
-            {active.map((c, i) => {
+            {[...active, ...inactive].map((c, i) => {
               // The classes this coach takes this week (two coaches can share a sport).
               const classes = [...new Set(sessions.filter((s) => takes(s, c.id) && s.teachingWeek === (week ?? 1)).map(sessionClass))].sort(byClass);
               const color = c.sport ? SPORT_HEX[c.sport] : "#94A3B8";
               return (
-                <li key={c.id} className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+                <li
+                  key={c.id}
+                  className={`relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card ${c.status === "Active" ? "" : "opacity-55"}`}
+                >
                   <div className="relative flex items-center gap-4 px-5 pb-4 pt-5" style={{ background: `linear-gradient(135deg, ${color}1F, transparent 70%)` }}>
                     <Avatar name={c.name} size={64} index={i} />
                     <div className="min-w-0">
                       <div className="text-[1.5rem] font-black leading-tight text-content">{c.name}</div>
                       <div className="text-[16px] font-bold text-content">{c.sport ? `${c.sport} Coach` : "Sport to be set"}</div>
+                      {c.status !== "Active" && (
+                        <span className="mt-1 inline-block">
+                          <Pill tone="grey">Inactive</Pill>
+                        </span>
+                      )}
                     </div>
                     {c.sport && (
                       <Icon name={SPORT_ICON[c.sport]} size={44} strokeWidth={1.5} className="absolute right-4 top-4 opacity-90" style={{ color }} />

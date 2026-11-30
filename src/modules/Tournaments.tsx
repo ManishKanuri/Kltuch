@@ -218,8 +218,10 @@ export default function Tournaments() {
 }
 
 function SportGlyph({ sport }: { sport: string | null }) {
-  const icon = sport === "Basketball" ? "basketball" : sport === "Volleyball" ? "volleyball" : sport === "Football" ? "football" : "trophy";
-  const color = sport === "Basketball" ? "#FF6E3B" : sport === "Volleyball" ? "#006CF6" : sport === "Football" ? "#237A2B" : "#7C3AED";
+  const icon =
+    sport === "Basketball" ? "basketball" : sport === "Volleyball" ? "volleyball" : sport === "Badminton" ? "badminton" : sport === "Football" ? "football" : "trophy";
+  const color =
+    sport === "Basketball" ? "#FF6E3B" : sport === "Volleyball" ? "#006CF6" : sport === "Badminton" ? "#C2338F" : sport === "Football" ? "#237A2B" : "#7C3AED";
   return (
     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line">
       <Icon name={icon} size={28} strokeWidth={1.7} style={{ color }} />

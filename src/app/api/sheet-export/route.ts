@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { deliveryRate, tally, tallyBy } from "@/lib/analytics";
 import { todayISO } from "@/lib/dates";
-import { PROGRAMME } from "@/lib/programme";
+import { PROGRAMME, curriculumDrills } from "@/lib/programme";
 import { sessionClass, weekDates, type Cell } from "@/lib/report";
 import { SHEET_STATUSES, sheetOrder, toSheetRow } from "@/lib/sheet";
 import { serviceClient, sheetAuthorised } from "@/lib/supabase/admin";
@@ -102,7 +102,13 @@ export async function GET(request: Request) {
     sports: SPORTS,
     statuses: SHEET_STATUSES,
     coaches: coaches.filter((c) => c.status === "Active").map((c) => c.name),
-    activities: [...new Set(sessions.map((s) => s.activity).filter((a): a is string => !!a))].sort(),
+    // Drills already used, then each sport's curriculum drills (Badminton's are new).
+    activities: [
+      ...new Set([
+        ...sessions.map((s) => s.activity).filter((a): a is string => !!a).sort(),
+        ...SPORTS.flatMap(curriculumDrills),
+      ]),
+    ],
   };
 
   return NextResponse.json(

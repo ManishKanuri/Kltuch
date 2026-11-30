@@ -1,34 +1,20 @@
 "use client";
 
 // Programme Overview (deck page 11), for admins and the school. Everything on
-// it follows the filters at the top.
+// it follows the filters at the top, except the planned sport mix.
 
 import { useMemo } from "react";
 import { useStore } from "@/lib/store";
 import { deliveryRate, missedByReason, pct, tally } from "@/lib/analytics";
 import { addDays, shortDay, todayISO } from "@/lib/dates";
 import { attentionItems } from "@/lib/attention";
-import { GRADES, PROGRAMME, ROTATION, blockOf, teachingWeek, weekStart } from "@/lib/programme";
-import { SPORTS, type Sport } from "@/lib/types";
-import { Donut, DonutKey, GroupedBars, HBars, PAIR_HEX } from "@/components/charts";
+import { PROGRAMME, teachingWeek, weekStart } from "@/lib/programme";
+import type { Sport } from "@/lib/types";
+import { GroupedBars, HBars, PAIR_HEX } from "@/components/charts";
 import { Icon } from "@/components/icons";
-import {
-  Avatar,
-  Card,
-  FilterBar,
-  FilterSelect,
-  HeroTile,
-  LinkButton,
-  Meter,
-  PageHeader,
-  Panel,
-  Pill,
-  SPORT_PILL,
-  SportLabel,
-  SportPill,
-  TileRow,
-} from "@/components/ui";
-import { applyFilter, programmeWhere, sportSegments, takes, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
+import { Avatar, Card, FilterBar, FilterSelect, HeroTile, LinkButton, Meter, PageHeader, Panel, Pill, SchoolLogo, SportPill, TileRow } from "@/components/ui";
+import { SeasonRegister, SkillsPractised, SportMix, SportsByClass, WeekByWeek } from "./Insights";
+import { applyFilter, programmeWhere, takes, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
 
 export default function Dashboard() {
   const { role, sessions, coaches, events, requests, coachName, setActive } = useStore();
@@ -37,7 +23,7 @@ export default function Dashboard() {
   const { filter, set } = useSessionFilter();
   const options = useFilterOptions(sessions, coaches, filter.cls);
   const shown = useMemo(() => applyFilter(sessions, filter, today, coachName), [sessions, filter, today, coachName]);
-  const { overall, classes, sports } = useProgrammeNumbers(shown, today);
+  const { overall, weeks, classes, sports } = useProgrammeNumbers(shown, today);
   const rate = deliveryRate(overall);
   const recorded = overall.due - overall["Not reported"];
   const activeCoaches = coaches.filter((c) => c.status === "Active");
@@ -52,7 +38,12 @@ export default function Dashboard() {
       <PageHeader
         eyebrow="PROGRAMME INTELLIGENCE"
         title="Programme Overview"
-        sub={PROGRAMME.displayName}
+        sub={
+          <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <SchoolLogo className="h-11" />
+            <span className="border-l border-line pl-4">Mallapur, Classes 8–12</span>
+          </span>
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <Chip icon="calendar">Programme: {PROGRAMME.periodLabel}</Chip>
@@ -97,24 +88,23 @@ export default function Dashboard() {
         <Panel title="Class Delivery Analysis" sub="Sessions completed per class, its share of all completed sessions, and completed out of due.">
           <ClassDelivery classes={classes} totalDone={overall.Done} />
         </Panel>
-        <Panel title="Sport Distribution" sub="Completed sessions by sport.">
-          <div className="flex flex-col items-center gap-6 sm:flex-row">
-            <Donut
-              segments={sportSegments(sports)}
-              label={`Completed sessions by sport: ${sports.map((s) => `${s.sport} ${s.tally.Done}`).join(", ")}`}
-              center={
-                <>
-                  <span className="text-[2rem] font-black leading-none tabular-nums text-content">{overall.Done}</span>
-                  <span className="mt-1 text-[13px] font-semibold text-muted">Sessions</span>
-                </>
-              }
-            />
-            <div className="w-full flex-1">
-              <DonutKey segments={sportSegments(sports)} showZero />
-            </div>
-          </div>
+        <Panel title="Sport Mix" sub="The programme's planned share of PET sessions by sport, and the sessions each has completed.">
+          <SportMix sessions={shown} />
         </Panel>
       </div>
+
+      <div className="grid gap-6 xl:grid-cols-[7fr_5fr]">
+        <Panel title="Week by Week" sub="Every teaching week's PET sessions, by what happened.">
+          <WeekByWeek weeks={weeks} />
+        </Panel>
+        <Panel title="Skills Practised" sub="The drills taught in completed sessions.">
+          <SkillsPractised sessions={shown} />
+        </Panel>
+      </div>
+
+      <Panel title="The Season So Far" sub="Every section, one square per teaching week, coloured by what happened. A row of six squares is one block.">
+        <SeasonRegister sessions={shown} today={today} />
+      </Panel>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel title="Class-wise Session Progress" sub="Completed against sessions due so far.">
@@ -128,11 +118,11 @@ export default function Dashboard() {
             tableHeading="Class"
           />
         </Panel>
+        <Panel title="Sports Each Class Played" sub="Completed sessions per class, by sport.">
+          <SportsByClass sessions={shown} />
+        </Panel>
         <Panel title="Coaching Team" right={isAdmin ? <LinkButton onClick={() => setActive("coach-info")}>All coaches</LinkButton> : undefined}>
           <CoachingTeam sessionsShown={shown} />
-        </Panel>
-        <Panel title="Curriculum Focus" sub={currentBlockLabel(today)}>
-          <CurriculumFocus today={today} />
         </Panel>
       </div>
 
@@ -207,21 +197,27 @@ export function RatePill({ rate }: { rate: number }) {
   return <Pill tone={rate >= 90 ? "green" : rate >= 70 ? "orange" : "red"}>{rate}%</Pill>;
 }
 
+// Admins also see inactive coaches, after the team and lighter; the school and
+// coaches never get them from the store.
 function CoachingTeam({ sessionsShown }: { sessionsShown: ReturnType<typeof useStore>["sessions"] }) {
   const { coaches } = useStore();
   const today = todayISO();
-  const active = coaches.filter((c) => c.status === "Active");
-  if (!active.length) return <p className="text-[14px] text-muted">No coaches yet.</p>;
+  const team = [...coaches.filter((c) => c.status === "Active"), ...coaches.filter((c) => c.status !== "Active")];
+  if (!team.length) return <p className="text-[14px] text-muted">No coaches yet.</p>;
   return (
     <ul className="grid grid-cols-2 gap-3">
-      {active.map((c, i) => {
+      {team.map((c, i) => {
         const mine = sessionsShown.filter((s) => takes(s, c.id));
         const { Done: done, due } = tally(mine, today);
+        const inactive = c.status !== "Active";
         return (
-          <li key={c.id} className="flex flex-col items-center rounded-xl border border-line bg-elevated/60 px-3 py-4 text-center">
+          <li
+            key={c.id}
+            className={`flex flex-col items-center rounded-xl border border-line bg-elevated/60 px-3 py-4 text-center ${inactive ? "opacity-55" : ""}`}
+          >
             <Avatar name={c.name} size={52} index={i} />
             <span className="mt-2 text-[16px] font-extrabold text-content">{c.name}</span>
-            {c.sport && <span className="text-[13px] font-semibold text-muted">{c.sport}</span>}
+            {c.sport && <span className="text-[13px] font-semibold text-muted">{inactive ? `${c.sport}, inactive` : c.sport}</span>}
             <span className="mt-2 rounded-full bg-[#E3EEFF] px-3 py-0.5 text-[13px] font-bold text-[#0050C8]">
               {done} of {due} sessions
             </span>
@@ -229,49 +225,6 @@ function CoachingTeam({ sessionsShown }: { sessionsShown: ReturnType<typeof useS
         );
       })}
     </ul>
-  );
-}
-
-function currentBlockLabel(today: string) {
-  const week = teachingWeek(today);
-  const block = week ? blockOf(week) : today < PROGRAMME.startDate ? 1 : 4;
-  const from = weekStart((block - 1) * PROGRAMME.weeksPerBlock + 1);
-  const to = addDays(weekStart(block * PROGRAMME.weeksPerBlock), 5);
-  return `Block ${block}, ${shortDay(from)} to ${shortDay(to)}`;
-}
-
-export function CurriculumFocus({ today }: { today: string }) {
-  const week = teachingWeek(today);
-  const block = week ? blockOf(week) : today < PROGRAMME.startDate ? 1 : 4;
-  return (
-    <div>
-      <div className="mb-2 grid grid-cols-[8rem_1fr] rounded-lg bg-elevated px-3 py-2 text-[14px] font-bold text-content">
-        <span>Sport</span>
-        <span>Class allocation</span>
-      </div>
-      <ul className="divide-y divide-line">
-        {SPORTS.map((sport) => {
-          const grades = GRADES.filter((g) => ROTATION[block][g] === sport);
-          return (
-            <li key={sport} className="grid grid-cols-[8rem_1fr] items-center gap-2 px-3 py-3">
-              <SportLabel sport={sport} />
-              <div className="flex flex-wrap gap-2">
-                {grades.map((g) => (
-                  <Pill key={g} tone={SPORT_PILL[sport]}>
-                    Class {g}
-                  </Pill>
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {block < 4 && (
-        <p className="mt-3 text-[13px] text-muted">
-          Next block: {SPORTS.map((s) => `${s} ${GRADES.filter((g) => ROTATION[block + 1][g] === s).join(", ")}`).join("; ")}.
-        </p>
-      )}
-    </div>
   );
 }
 

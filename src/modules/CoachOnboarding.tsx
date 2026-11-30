@@ -128,7 +128,7 @@ export default function CoachOnboarding() {
           </THead>
           <tbody>
             {shown.map((c, i) => (
-              <Tr key={c.id}>
+              <Tr key={c.id} faded={c.status !== "Active"}>
                 <Td className="text-muted">{i + 1}</Td>
                 <Td>
                   <span className="flex items-center gap-3">

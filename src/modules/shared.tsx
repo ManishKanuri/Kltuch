@@ -83,7 +83,7 @@ export function useFilterOptions(sessions: Session[], coaches: Coach[], cls: str
       sports: [{ value: ALL, label: "All sports" }, ...SPORTS.map((s) => ({ value: s, label: s }))],
       coaches: [
         { value: ALL, label: "All coaches" },
-        ...coaches.map((c) => ({ value: c.id, label: c.name })),
+        ...coaches.map((c) => ({ value: c.id, label: c.status === "Active" ? c.name : `${c.name} (inactive)` })),
         { value: "none", label: "No coach" },
       ],
       statuses: [ALL, "Completed", "Postponed", "Cancelled", "Not done", "Holiday", "Not recorded", "Upcoming"].map((v) => ({

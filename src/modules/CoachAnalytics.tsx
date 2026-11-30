@@ -46,6 +46,8 @@ interface CoachNumbers {
   marks: CoachAttendance[];
 }
 
+const coachLabel = (c: Coach) => (c.status === "Active" ? c.name : `${c.name} (inactive)`);
+
 function numbersFor(coach: Coach, sessions: Session[], attendance: CoachAttendance[], today: string, inPeriod: (d: string) => boolean): CoachNumbers {
   const mine = sessions.filter((s) => takes(s, coach.id) && inPeriod(s.date));
   const t = tally(mine, today);
@@ -72,10 +74,12 @@ export default function CoachAnalytics() {
   const [coachId, setCoachId] = useState(ALL);
   const [month, setMonth] = useState(ALL);
   const months = useMemo(() => [...new Set(sessions.map((s) => s.date.slice(0, 7)))].sort(), [sessions]);
-  const team = useMemo(
-    () => coaches.filter((c) => c.status === "Active").map((c) => numbersFor(c, sessions, attendance, today, (d) => month === ALL || d.startsWith(month))),
-    [coaches, sessions, attendance, today, month]
-  );
+  // The active team, then any inactive coach who took sessions in the period
+  // (shown lighter), so their work still counts.
+  const team = useMemo(() => {
+    const all = coaches.map((c) => numbersFor(c, sessions, attendance, today, (d) => month === ALL || d.startsWith(month)));
+    return [...all.filter((n) => n.coach.status === "Active"), ...all.filter((n) => n.coach.status !== "Active" && n.sessions.length > 0)];
+  }, [coaches, sessions, attendance, today, month]);
   const selected = coachId === ALL ? null : team.find((n) => n.coach.id === coachId) ?? null;
 
   function exportTeam() {
@@ -108,7 +112,7 @@ export default function CoachAnalytics() {
           label="Coach"
           value={coachId}
           onChange={setCoachId}
-          options={[{ value: ALL, label: "All coaches" }, ...team.map((n) => ({ value: n.coach.id, label: n.coach.name }))]}
+          options={[{ value: ALL, label: "All coaches" }, ...team.map((n) => ({ value: n.coach.id, label: coachLabel(n.coach) }))]}
           width="w-52"
         />
         <FilterSelect
@@ -134,7 +138,7 @@ function Team({ team }: { team: CoachNumbers[] }) {
   return (
     <>
       <TileRow cols={6}>
-        <HeroTile label="Total coaches" value={team.length} icon="users" tone="blue" />
+        <HeroTile label="Active coaches" value={team.filter((n) => n.coach.status === "Active").length} icon="users" tone="blue" />
         <HeroTile label="Sessions due" value={sum("assigned")} icon="calendar" tone="green" />
         <HeroTile label="Completed sessions" value={sum("completed")} icon="check-circle" tone="blue" />
         <HeroTile label="Extra sessions" value={`+${sum("extra")}`} icon="trend-up" tone="orange" />
@@ -163,11 +167,14 @@ function Team({ team }: { team: CoachNumbers[] }) {
           </THead>
           <tbody>
             {team.map((n, i) => (
-              <Tr key={n.coach.id}>
+              <Tr key={n.coach.id} faded={n.coach.status !== "Active"}>
                 <Td>
                   <span className="flex items-center gap-3">
                     <Avatar name={n.coach.name} size={36} index={i} />
-                    <span className="text-[15.5px] font-extrabold">{n.coach.name}</span>
+                    <span>
+                      <span className="block text-[15.5px] font-extrabold">{n.coach.name}</span>
+                      {n.coach.status !== "Active" && <span className="text-[12.5px] font-semibold text-muted">Inactive</span>}
+                    </span>
                   </span>
                 </Td>
                 <Td>
@@ -190,11 +197,19 @@ function Team({ team }: { team: CoachNumbers[] }) {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel title="Session Completion by Coach" sub="Completed out of due.">
-          <HBars rows={team.map((n) => ({ label: n.coach.name, value: n.rate ?? 0, display: n.rate === null ? "—" : `${n.rate}%` }))} max={100} />
+          <HBars
+            rows={team.map((n) => ({
+              label: coachLabel(n.coach),
+              value: n.rate ?? 0,
+              display: n.rate === null ? "—" : `${n.rate}%`,
+              color: n.coach.status === "Active" ? undefined : "#B7C3D6",
+            }))}
+            max={100}
+          />
         </Panel>
         <Panel title="Due vs Completed Sessions">
           <GroupedBars
-            groups={team.map((n) => ({ label: n.coach.name, values: [n.assigned, n.completed] }))}
+            groups={team.map((n) => ({ label: n.coach.name, sub: n.coach.status === "Active" ? undefined : "Inactive", values: [n.assigned, n.completed] }))}
             series={[
               { label: "Due", color: PAIR_HEX.done },
               { label: "Completed", color: PAIR_HEX.planned },

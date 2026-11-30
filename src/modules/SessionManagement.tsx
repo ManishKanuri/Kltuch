@@ -18,7 +18,7 @@ import {
 } from "@/lib/programme";
 import { SPORTS, type Session, type SessionStatus, type Sport } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import { RecordDialog, coachesLabel, timeRange } from "@/components/session";
+import { CoachNames, RecordDialog, timeRange, useDrillSuggestions } from "@/components/session";
 import {
   Card,
   Empty,
@@ -122,6 +122,7 @@ const STATUS_SELECT_TONE: Record<SessionStatus, string> = {
 
 function Register() {
   const { sessions, coaches, coachName, updateSession, toast } = useStore();
+  const inactiveIds = useMemo(() => new Set(coaches.filter((c) => c.status !== "Active").map((c) => c.id)), [coaches]);
   const today = todayISO();
   const thisWeek = teachingWeek(today);
   const { filter, set, reset } = useSessionFilter({
@@ -276,12 +277,12 @@ function Register() {
                           value={s[which] ?? ""}
                           onChange={(e) => changeCoach(s, which, e.target.value)}
                           aria-label={`${which === "coachId" ? "Coach 1" : "Coach 2"} for ${s.groupLabel} on ${shortDay(s.date)}`}
-                          className="k-field h-8 w-32 text-[13.5px]"
+                          className={`k-field h-8 w-32 text-[13.5px] ${inactiveIds.has(s[which] ?? "") ? "text-faint" : ""}`}
                         >
                           <option value="">{which === "coachId" ? "No coach" : "No coach 2"}</option>
                           {coaches.map((c) => (
                             <option key={c.id} value={c.id}>
-                              {c.name}
+                              {c.status === "Active" ? c.name : `${c.name} (inactive)`}
                             </option>
                           ))}
                         </select>
@@ -433,7 +434,9 @@ function WeekView() {
                               {statusIcon(s)}
                             </span>
                             <span className="block truncate text-muted">{s.sport ?? "Sport to confirm"}</span>
-                            <span className="block truncate text-muted">{coachesLabel(s, coachName)}</span>
+                            <span className="block truncate text-muted">
+                              <CoachNames s={s} />
+                            </span>
                           </button>
                         </li>
                       ))}
@@ -496,6 +499,7 @@ function AddSessionDialog({ onClose }: { onClose: () => void }) {
   const [coachId, setCoachId] = useState("");
   const [assistantId, setAssistantId] = useState("");
   const [saving, setSaving] = useState(false);
+  const drills = useDrillSuggestions(sport);
   const week = teachingWeek(date);
   const group = `${grade}${section}`;
 
@@ -569,7 +573,19 @@ function AddSessionDialog({ onClose }: { onClose: () => void }) {
           </select>
         </Field>
         <Field label="Drill or activity">
-          <input value={activity} onChange={(e) => setActivity(e.target.value)} maxLength={80} placeholder="Optional" className="k-field" />
+          <input
+            value={activity}
+            onChange={(e) => setActivity(e.target.value)}
+            maxLength={80}
+            placeholder={drills[0] ? `Optional, e.g. ${drills[0]}` : "Optional"}
+            list="add-session-drills"
+            className="k-field"
+          />
+          <datalist id="add-session-drills">
+            {drills.map((d) => (
+              <option key={d} value={d} />
+            ))}
+          </datalist>
         </Field>
         <Field label="Coach 1 (leads)">
           <select value={coachId} onChange={(e) => setCoachId(e.target.value)} className="k-field">

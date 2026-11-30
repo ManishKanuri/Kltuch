@@ -120,7 +120,7 @@ export function PageHeader({
 }: {
   eyebrow?: string;
   title: string;
-  sub?: string;
+  sub?: React.ReactNode;
   icon?: IconName;
   actions?: React.ReactNode;
   school?: boolean;
@@ -132,7 +132,7 @@ export function PageHeader({
         <div className="min-w-0">
           {eyebrow && <div className="text-[14px] font-bold tracking-[0.04em] text-accent">{eyebrow}</div>}
           <h1 className="text-[2rem] font-black leading-[1.05] tracking-[-0.02em] text-content sm:text-[2.375rem]">{title}</h1>
-          {sub && <p className="mt-1.5 text-[15px] text-muted">{sub}</p>}
+          {sub && <div className="mt-1.5 text-[15px] text-muted">{sub}</div>}
           <span aria-hidden className="mt-3 block h-1 w-16 rounded-full bg-klutch-orange" />
         </div>
       </div>
@@ -146,30 +146,24 @@ export function PageHeader({
   );
 }
 
-/** The school the dashboard is about: crest, name and programme. */
+/** The school the dashboard is about: its logo, campus and programme. */
 export function SchoolBadge() {
   return (
-    <div className="flex items-center gap-3 xl:border-l xl:border-line xl:pl-5">
-      <SchoolCrest />
-      <div>
-        <div className="text-[16px] font-extrabold leading-tight text-content">{PROGRAMME.displayName}</div>
-        <div className="mt-0.5 text-[13.5px] text-muted">
-          Classes 8–12 <span className="px-1 text-line">|</span> Programme: {PROGRAMME.periodLabel}
-        </div>
+    <div className="flex items-center gap-4 xl:border-l xl:border-line xl:pl-5">
+      <SchoolLogo className="h-12" />
+      <div className="text-[13.5px] leading-snug text-muted">
+        <div className="text-[15px] font-extrabold text-content">Mallapur, Classes 8–12</div>
+        Programme: {PROGRAMME.periodLabel}
       </div>
     </div>
   );
 }
 
-// A neutral shield with the school's initials, until the school's own crest is supplied.
-export function SchoolCrest({ size = 48 }: { size?: number }) {
+/** Johnson Grammar School's logo (supplied by the school), on a transparent background. */
+export function SchoolLogo({ className = "" }: { className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden className="shrink-0">
-      <path d="M24 3 6 9v12c0 11 7.6 19.6 18 24 10.4-4.4 18-13 18-24V9z" fill="#FFF7EC" stroke="#FF8900" strokeWidth="2.5" />
-      <text x="24" y="27" textAnchor="middle" fontSize="12" fontWeight="800" fill="#0B2550" fontFamily="inherit">
-        JGS
-      </text>
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element -- a small fixed asset, sized by height
+    <img src="/brand/jgs-logo.png" alt="Johnson Grammar School, ICSE & ISC" width={560} height={166} className={`w-auto shrink-0 ${className}`} />
   );
 }
 
@@ -269,6 +263,7 @@ const PILL_TONE = {
   purple: "bg-[#F0E9FF] text-[#6B2BD9]",
   peach: "bg-[#FFE9D6] text-[#A84A00]",
   lime: "bg-[#E4F4D8] text-[#1F6B26]",
+  berry: "bg-[#FBE4F1] text-[#9C1F6E]",
 } as const;
 export type PillTone = keyof typeof PILL_TONE;
 
@@ -312,7 +307,7 @@ export function StatusPill({ value, label }: { value: string; label?: string }) 
   return <Pill tone={STATUS_TONE[value] ?? "grey"}>{label ?? value}</Pill>;
 }
 
-export const SPORT_PILL: Record<Sport, PillTone> = { Basketball: "peach", Volleyball: "blue", Football: "lime" };
+export const SPORT_PILL: Record<Sport, PillTone> = { Basketball: "peach", Volleyball: "blue", Badminton: "berry" };
 
 export function SportPill({ sport }: { sport: Sport | null }) {
   if (!sport) return <Pill tone="grey">Sport to confirm</Pill>;
@@ -330,8 +325,10 @@ export function SportLabel({ sport, className = "" }: { sport: Sport | null; cla
   );
 }
 
-// Sport identity colours, checked as a set for colour-blind separation.
-export const SPORT_HEX: Record<Sport, string> = { Football: "#237A2B", Basketball: "#FF9A1F", Volleyball: "#006CF6" };
+// Sport identity colours, checked as a set for colour-blind separation (OKLab
+// ΔE ≥ 17 between every pair for protan, deutan and tritan vision). Badminton's
+// berry stays clear of the status greens, reds and ambers.
+export const SPORT_HEX: Record<Sport, string> = { Basketball: "#FF9A1F", Volleyball: "#006CF6", Badminton: "#C2338F" };
 
 // ---------------- Buttons ----------------
 export function PrimaryButton({
@@ -515,9 +512,12 @@ export function Td({
   );
 }
 
-export function Tr({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
+export function Tr({ children, onClick, faded = false }: { children: React.ReactNode; onClick?: () => void; faded?: boolean }) {
   return (
-    <tr onClick={onClick} className={`border-b border-line/80 transition-colors last:border-b-0 hover:bg-[#F3F7FF] ${onClick ? "cursor-pointer" : ""}`}>
+    <tr
+      onClick={onClick}
+      className={`border-b border-line/80 transition-colors last:border-b-0 hover:bg-[#F3F7FF] ${onClick ? "cursor-pointer" : ""} ${faded ? "opacity-55" : ""}`}
+    >
       {children}
     </tr>
   );
