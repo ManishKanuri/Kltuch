@@ -70,7 +70,7 @@ export default function Shell() {
   return (
     <div className="flex min-h-screen bg-bg">
       <Sidebar role={role} active={shown} onGo={go} open={sidebarOpen} />
-      {sidebarOpen && <div className="fixed inset-0 z-20 bg-klutch-navy/60 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+      {sidebarOpen && <div className="fixed inset-0 z-20 bg-klutch-navy/60 [@media(min-width:900px)]:hidden" onClick={() => setSidebarOpen(false)} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenu={() => setSidebarOpen((v) => !v)} onGo={go} />
@@ -97,20 +97,20 @@ export default function Shell() {
 function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; onGo: (m: ModuleKey) => void; open: boolean }) {
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 flex w-[17rem] flex-col overflow-hidden bg-klutch-navy text-white transition-transform duration-300 ease-brand-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 flex w-[17rem] flex-col overflow-hidden bg-klutch-navy text-white transition-transform duration-300 ease-brand-out [@media(min-width:900px)]:sticky [@media(min-width:900px)]:top-0 [@media(min-width:900px)]:h-screen [@media(min-width:900px)]:translate-x-0 ${
         open ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      <div className="px-4 pb-5 pt-5">
+      <div className="px-4 pb-5 pt-5 shorter:pb-3 shorter:pt-3">
         <Image
           src="/brand/logo-k.png"
           alt="KLUTCH SportsEd"
           width={84}
           height={90}
           priority
-          className="ml-[4.25rem] h-[104px] w-auto [@media(max-height:760px)]:ml-[5rem] [@media(max-height:760px)]:h-[76px]"
+          className="ml-[4.25rem] h-[104px] w-auto short:ml-[5rem] short:h-[76px] shorter:ml-[5.6rem] shorter:h-[60px]"
         />
-        <div className="mt-2.5 text-center text-[15.5px] font-extrabold tracking-[0.005em]">
+        <div className="mt-2.5 text-center text-[15.5px] font-extrabold tracking-[0.005em] shorter:mt-1 shorter:text-[14px]">
           <span className="text-klutch-orange">SPORTS</span>
           <span className="text-white">.</span>
           <span className="text-[#2F86FF]">STRUCTURE</span>
@@ -120,18 +120,18 @@ function Sidebar({ role, active, onGo, open }: { role: Role; active: ModuleKey; 
       </div>
       <div className="mx-6 border-t border-white/30" />
 
-      <nav aria-label="Main" className="scrollbar-thin relative z-10 shrink overflow-y-auto px-4 pb-4 pt-4">
+      <nav aria-label="Main" className="scrollbar-thin relative z-10 shrink overflow-y-auto px-4 pb-4 pt-4 shorter:pb-2 shorter:pt-2">
         {NAV[role].map((group, gi) => (
           <ul key={gi} className={gi ? "mt-6" : ""}>
             {group.map((item) => {
               // The open page's entry gets the deck's orange marker.
               const isActive = navItemFor(role, active)?.key === item.key;
               return (
-                <li key={item.key} className="mb-1.5">
+                <li key={item.key} className="mb-1.5 shorter:mb-1">
                   <button
                     onClick={() => onGo(item.key)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`relative flex w-full items-center gap-4 rounded-lg py-3 pl-7 pr-2 text-left text-[17.5px] leading-snug transition-colors [@media(max-height:760px)]:py-2.5 ${
+                    className={`relative flex w-full items-center gap-4 rounded-lg py-3 pl-7 pr-2 text-left text-[17.5px] leading-snug transition-colors short:py-2.5 shorter:py-1.5 ${
                       isActive
                         ? "font-bold text-white before:absolute before:bottom-1 before:left-0 before:top-1 before:w-[7px] before:rounded-[3px] before:bg-klutch-orange"
                         : "text-white/90 hover:bg-white/[0.06] hover:text-white"
@@ -206,7 +206,7 @@ function HeaderSwoosh() {
       aria-hidden
       viewBox="0 0 300 88"
       preserveAspectRatio="xMinYMax slice"
-      className="pointer-events-none absolute bottom-0 right-[25%] hidden h-full w-[19rem] md:block"
+      className="pointer-events-none absolute bottom-0 right-[25%] hidden h-full w-[19rem] lg:block"
     >
       <path d="M2 88 C 26 52, 62 20, 112 0" fill="none" stroke="#FF8A00" strokeWidth="15" />
       <path d="M30 88 C 56 52, 94 20, 148 0" fill="none" stroke="#0A6CF5" strokeWidth="17" />
@@ -229,7 +229,7 @@ function Header({ onMenu, onGo }: { onMenu: () => void; onGo: (m: ModuleKey) => 
   return (
     <header className="sticky top-0 z-20 flex h-[76px] items-center gap-3 overflow-hidden bg-klutch-navy px-4 text-white sm:px-6 lg:h-[88px] lg:px-8">
       <HeaderSwoosh />
-      <button onClick={onMenu} className="relative rounded-lg p-2 text-white hover:bg-white/10 lg:hidden" aria-label="Open the menu">
+      <button onClick={onMenu} className="relative rounded-lg p-2 text-white hover:bg-white/10 [@media(min-width:900px)]:hidden" aria-label="Open the menu">
         <Icon name="menu" size={24} />
       </button>
       <div className="relative min-w-0 flex-1 truncate text-[1.6rem] font-extrabold tracking-[-0.005em] sm:text-[2rem] lg:text-[2.4rem]">KLUTCH SportsEd</div>
@@ -482,6 +482,7 @@ function StartFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-klutch-navy px-4 py-10">
       <img src="/brand/swoosh.svg" alt="" aria-hidden className="pointer-events-none absolute -right-24 -top-10 w-[38rem] max-w-none opacity-90" />
+      <BottomStripes />
       <img src="/brand/athlete-orange.svg" alt="" aria-hidden className="pointer-events-none absolute bottom-6 left-6 hidden h-40 md:block" />
       <img src="/brand/athlete-lime.svg" alt="" aria-hidden className="pointer-events-none absolute bottom-20 left-40 hidden h-40 md:block" />
       <main className="relative w-full max-w-lg rounded-3xl bg-surface p-6 shadow-modal sm:p-8">
@@ -495,6 +496,23 @@ function StartFrame({ children }: { children: React.ReactNode }) {
         {children}
       </main>
     </div>
+  );
+}
+
+// The brand's three stripes sweeping up along the foot of the start screens,
+// answering the swoosh at the top.
+function BottomStripes() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 1200 200"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full sm:h-40"
+    >
+      <path d="M0 186 C 400 168, 850 118, 1200 18 L1200 52 C 860 150, 420 194, 0 200 Z" fill="#B3F000" />
+      <path d="M240 200 C 640 176, 960 128, 1200 70 L1200 106 C 980 160, 700 192, 420 200 Z" fill="#006CF6" />
+      <path d="M520 200 C 820 182, 1040 150, 1200 114 L1200 144 C 1060 174, 880 196, 700 200 Z" fill="#FF8900" />
+    </svg>
   );
 }
 

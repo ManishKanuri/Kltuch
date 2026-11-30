@@ -7,6 +7,13 @@ export default {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
+      // Short screens, such as Windows laptops at 125–150% display scaling:
+      // the sidebar tightens so its art keeps its size. "shorter" comes after
+      // "short", so it wins where both apply.
+      screens: {
+        short: { raw: "(max-height: 760px)" },
+        shorter: { raw: "(max-height: 640px)" },
+      },
       colors: {
         // Surfaces and text, as CSS variables (globals.css)
         bg: "rgb(var(--bg) / <alpha-value>)",
