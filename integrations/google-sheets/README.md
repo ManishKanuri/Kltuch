@@ -14,6 +14,12 @@ dashboard hold the same sessions, and either can be edited:
   dashboard follows within a few seconds.
 - **Record or change a session in the dashboard** and its row in the sheet
   follows within a few seconds.
+- **Mark a coach's day in the dashboard** (Coach Management > Attendance) and
+  that one cell of the Coach Attendance tab changes at once: P, HD, L, A, H, or
+  blank for "not marked". The dashboard says which cell it wrote, or why it
+  couldn't (no row for that coach, no column for that date). Only that cell is
+  written, so nothing typed elsewhere in the tab is overwritten. This needs
+  steps 5 and 6 below.
 
 The tab keeps its columns: DATE, CLASS, SECTION, SPORT TAUGHT,
 DRILLS/ACTIVITY, COACH 1, COACH 2, SESSION STATUS, REMARKS. The script adds two
@@ -47,7 +53,8 @@ Leave both alone.
 
 The script also writes summary tabs whose names start with "Live": Weekly
 Summary, Class Summary, Coaches, and Tournaments & Events. It never touches
-your other tabs, including Coach Attendance, which the dashboard only reads.
+your other tabs. In Coach Attendance it only writes the cells an admin marks in
+the dashboard; marks typed in the sheet reach the dashboard within a minute.
 
 The sheet holds KLUTCH's remarks and coach details. The dashboard's minute-by-
 minute read needs "anyone with the link" set to **Viewer** (never Editor), so
@@ -95,9 +102,16 @@ Both addresses answer only requests carrying the sheet's token.
    set -a && source .env.local && set +a && npx tsx scripts/connect-sheet.ts "https://script.google.com/macros/s/…/exec"
    ```
 
-Steps 1–4 already give two-way sync: edits in the sheet go across at once, and
-dashboard changes arrive within 15 minutes. Steps 5–6 make dashboard changes
-arrive within seconds.
+Steps 1–4 already give two-way sync for sessions: edits in the sheet go
+across at once, and dashboard changes arrive within 15 minutes. Steps 5–6 make
+dashboard changes arrive within seconds, and are what attendance marked in the
+dashboard needs.
+
+**Updating the script later** (as on 2 Dec 2026, when attendance marking was
+added): paste the new `KlutchSync.gs` over the old one and save, then
+**Deploy > Manage deployments**, edit the web app (pencil), set **Version** to
+**New version** and deploy. The address stays the same, so step 6 isn't needed
+again.
 
 `SHEETS_EXPORT_TOKEN` must be set in Vercel (Production). To stop the instant
 updates from the dashboard: `npx tsx scripts/connect-sheet.ts --off`. To change

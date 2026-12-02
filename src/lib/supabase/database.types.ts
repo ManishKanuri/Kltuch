@@ -281,6 +281,7 @@ export type Database = {
           specialisation: string | null
           sport: Database["public"]["Enums"]["sport"] | null
           status: Database["public"]["Enums"]["coach_status"]
+          team_order: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -304,6 +305,7 @@ export type Database = {
           specialisation?: string | null
           sport?: Database["public"]["Enums"]["sport"] | null
           status?: Database["public"]["Enums"]["coach_status"]
+          team_order?: number | null
           updated_at?: string
         }
         Update: {
@@ -326,6 +328,7 @@ export type Database = {
           specialisation?: string | null
           sport?: Database["public"]["Enums"]["sport"] | null
           status?: Database["public"]["Enums"]["coach_status"]
+          team_order?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -1020,6 +1023,13 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      sheet_sync_target: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          secret: string
+          url: string
+        }[]
       }
     }
     Enums: {

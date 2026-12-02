@@ -24,6 +24,7 @@ export interface Coach {
   qualifications: string[];
   achievements: string[];
   photoUrl: string | null; // "/coaches/kanna.jpg"
+  teamOrder: number | null; // place in the coaching team, shown side by side; null after the rest
 }
 
 export interface School {

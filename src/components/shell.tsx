@@ -173,7 +173,7 @@ function SidebarArt() {
   );
 }
 
-// The admin's pages that sit under one menu entry, as tabs along the top.
+// The pages that sit under one menu entry, as tabs along the top.
 function PageTabs({ item, active, onGo }: { item: NavItem; active: ModuleKey; onGo: (m: ModuleKey) => void }) {
   return (
     <div role="tablist" aria-label={item.label} className="-mt-1 mb-6 flex gap-1 overflow-x-auto border-b border-line">
@@ -423,7 +423,7 @@ function ViewChooser() {
         <ChoiceButton
           icon="school"
           title={PROGRAMME.displayName}
-          body="View the programme: delivery, sessions, tournaments and coaches."
+          body="View the programme: delivery, sessions, tournaments, coaches and their attendance."
           onClick={() => chooseView("school")}
         />
         <div className="rounded-2xl border border-line p-4">

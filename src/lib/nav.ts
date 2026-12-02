@@ -66,14 +66,22 @@ const ADMIN_NAV: NavGroup[] = [
   ...(OPEN_ACCESS ? [] : [[{ key: "team-access" as const, label: "User Management", icon: "users" as const }]]),
 ];
 
-// The school views its programme; it never sees coach attendance, remarks or
-// the curriculum (KLUTCH's working plan).
+// The school views its programme and its coaches' attendance (from 2 Dec
+// 2026); it never sees remarks or the curriculum (KLUTCH's working plan).
 const SCHOOL_NAV: NavGroup[] = [
   [
     { key: "dashboard", label: "Dashboard", icon: "home" },
     { key: "tracking", label: "Session Tracking", icon: "grid" },
     { key: "tournaments", label: "Tournaments & Events", icon: "trophy" },
-    { key: "coach-info", label: "Coaches", icon: "users" },
+    {
+      key: "coach-info",
+      label: "Coaches",
+      icon: "users",
+      tabs: [
+        { key: "coach-info", label: "Coaches" },
+        { key: "attendance", label: "Attendance" },
+      ],
+    },
   ],
 ];
 

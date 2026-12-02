@@ -109,6 +109,12 @@ export const byClass = (a: string, b: string) => {
   return n(a) - n(b) || a.localeCompare(b);
 };
 
+/** The coaching team as it's shown side by side: active coaches in their team order, then the rest by name, inactive last. */
+export const teamInOrder = (coaches: Coach[]) => {
+  const order = (a: Coach, b: Coach) => (a.teamOrder ?? 99) - (b.teamOrder ?? 99) || a.name.localeCompare(b.name);
+  return [...coaches.filter((c) => c.status === "Active").sort(order), ...coaches.filter((c) => c.status !== "Active").sort(order)];
+};
+
 // ---------------- Analytics shared by the overview pages ----------------
 export function useProgrammeNumbers(sessions: Session[], today: string) {
   return useMemo(() => {

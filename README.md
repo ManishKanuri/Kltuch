@@ -18,16 +18,21 @@ Live: https://kltuch.vercel.app
     both coaches, the drill or activity, students taking part, extra sessions,
     school-closed days).
   - Coach Management: Coaches, Attendance (as the sheet's Coach Attendance tab
-    marks it: present, half day, leave, absent, holiday), Coach analytics,
-    Onboarding.
+    marks it: present, half day, leave, absent, holiday; weekly or monthly; an
+    admin can mark a day, which goes straight into that cell of the sheet),
+    Coach analytics, Onboarding.
   - Curriculum, Tournaments & Events, and, once sign-in is on, User Management
     (approving access).
 - **School** views only: Dashboard (programme progress, the planned sport mix,
   week by week, skills practised, every section's season so far, sports each
   class played, missed sessions and why, this week and coming up), Session
   Tracking, Tournaments & Events, Coaches (photo, full name, headline, about,
-  qualifications, achievements, expertise, sport, classes, phone). It never
-  sees coach attendance, KLUTCH's remarks or the curriculum.
+  qualifications, achievements, expertise, sport, classes, phone) and coach
+  Attendance, weekly or monthly (from 2 December 2026). It never sees KLUTCH's
+  remarks or the curriculum.
+- **The coaching team** shows side by side, one male and one female coach
+  beside each other, each sport's pair together: `coaches.team_order`
+  (Kanna, Sujatha, Sai, Samatha). Coaches without a place follow by name.
 - **Inactive coaches** (Coach Management > Onboarding) disappear from the
   school and coach views, including the sessions they took (the other coach on
   each stays). Admins still see them, lighter.
@@ -135,6 +140,12 @@ every chart also has a legend and a table view.
 - It needs the sheet shared as **anyone with the link can view** (Viewer, not
   Editor) and the sheet's ID in `SHEET_ID` (server only; `.env.local` and
   Vercel). `scripts/pull-sheet.ts` shows what a pull would change.
+- **Attendance marked in the dashboard goes straight into the sheet**
+  (`src/lib/sheet-push.ts`, `/api/sheet-push`): after the mark is saved, the
+  server sends that one cell to the sheet's script, which writes it into the
+  Coach Attendance tab and answers with the cell it changed; the admin sees
+  which cell, or why the sheet didn't change. It needs the script below,
+  deployed as a web app and connected.
 - **Dashboard changes reach the sheet** only through the sheet's Apps Script
   (`integrations/google-sheets`, a 10-minute setup): dashboard changes go out
   through `/api/sheet-export`, and the script also sends sheet edits in

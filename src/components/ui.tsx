@@ -226,7 +226,7 @@ const HERO_TONE = {
 } as const;
 
 /** Navy tile with a coloured wash, for the overview pages' headline figures. */
-export function HeroTile({ label, value, icon, tone = "blue" }: { label: string; value: React.ReactNode; icon: IconName; tone?: Tone }) {
+export function HeroTile({ label, value, sub, icon, tone = "blue" }: { label: string; value: React.ReactNode; sub?: string; icon: IconName; tone?: Tone }) {
   const t = HERO_TONE[tone];
   return (
     <div className="relative flex items-center gap-4 overflow-hidden rounded-2xl bg-klutch-navy-2 px-5 py-4 text-white shadow-card">
@@ -238,6 +238,7 @@ export function HeroTile({ label, value, icon, tone = "blue" }: { label: string;
       <div className="relative min-w-0">
         <div className="text-[2rem] font-black leading-none tracking-[-0.02em] tabular-nums">{value}</div>
         <div className="mt-1 text-[14px] font-medium text-white/85">{label}</div>
+        {sub && <div className="mt-0.5 text-[12.5px] text-white/65">{sub}</div>}
       </div>
     </div>
   );

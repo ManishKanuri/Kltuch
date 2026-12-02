@@ -117,6 +117,7 @@ const COACH_COLUMNS: Record<keyof CoachPatch, keyof Tables["coaches"]["Update"]>
   qualifications: "qualifications",
   achievements: "achievements",
   photoUrl: "photo_url",
+  teamOrder: "team_order",
 };
 
 export type EventInput = Omit<SchoolEvent, "id" | "schoolId">;
@@ -604,6 +605,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         qualifications: [],
         achievements: [],
         photoUrl: null,
+        teamOrder: null,
         ...c,
         assignedSchoolId: school.id,
       };

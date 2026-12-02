@@ -6,15 +6,15 @@
 import { useMemo } from "react";
 import { useStore } from "@/lib/store";
 import { deliveryRate, missedByReason, pct, tally } from "@/lib/analytics";
-import { addDays, shortDay, todayISO } from "@/lib/dates";
+import { addDays, mondayOf, shortDay, todayISO } from "@/lib/dates";
 import { attentionItems } from "@/lib/attention";
 import { PROGRAMME, teachingWeek, weekStart } from "@/lib/programme";
-import type { Sport } from "@/lib/types";
+import { SPORTS, workedDay, workingDay, type Sport } from "@/lib/types";
 import { GroupedBars, HBars, PAIR_HEX } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { Avatar, Card, FilterBar, FilterSelect, HeroTile, LinkButton, Meter, PageHeader, Panel, Pill, SchoolLogo, SportPill, TileRow } from "@/components/ui";
 import { SeasonRegister, SkillsPractised, SportMix, SportsByClass, WeekByWeek } from "./Insights";
-import { applyFilter, programmeWhere, takes, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
+import { ALL, applyFilter, programmeWhere, takes, teamInOrder, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
 
 export default function Dashboard() {
   const { role, sessions, coaches, events, requests, coachName, setActive } = useStore();
@@ -27,6 +27,8 @@ export default function Dashboard() {
   const rate = deliveryRate(overall);
   const recorded = overall.due - overall["Not reported"];
   const activeCoaches = coaches.filter((c) => c.status === "Active");
+  // The programme's sports, or the one the Sport filter picks.
+  const sportsInView = SPORTS.filter((sp) => filter.sport === ALL || filter.sport === sp);
   const pending = requests.filter((r) => r.status === "Pending").length;
   const attention = useMemo(
     () => (isAdmin ? attentionItems(sessions, today, coachName, pending) : []),
@@ -63,7 +65,7 @@ export default function Dashboard() {
         <HeroTile label="Recorded sessions" value={recorded} icon="calendar" tone="blue" />
         <HeroTile label="Completed sessions" value={overall.Done} icon="check-circle" tone="green" />
         <HeroTile label="Delivery rate" value={rate === null ? "—" : `${rate}%`} icon="analytics" tone="orange" />
-        <HeroTile label="Sports delivered" value={sports.filter((s) => s.tally.Done > 0).length} icon="layers" tone="purple" />
+        <HeroTile label="Sports delivered" value={sportsInView.length} sub={sportsInView.join(" | ")} icon="layers" tone="purple" />
         <HeroTile label="Active coaches" value={activeCoaches.length} icon="users" tone="blue" />
       </TileRow>
 
@@ -106,7 +108,7 @@ export default function Dashboard() {
         <SeasonRegister sessions={shown} today={today} />
       </Panel>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Class-wise Session Progress" sub="Completed against sessions due so far.">
           <GroupedBars
             groups={classes.map((c) => ({ label: c.label.replace(/^(Class|Mixed) /, ""), values: [c.tally.Done, c.tally.due] }))}
@@ -121,10 +123,20 @@ export default function Dashboard() {
         <Panel title="Sports Each Class Played" sub="Completed sessions per class, by sport.">
           <SportsByClass sessions={shown} />
         </Panel>
-        <Panel title="Coaching Team" right={isAdmin ? <LinkButton onClick={() => setActive("coach-info")}>All coaches</LinkButton> : undefined}>
-          <CoachingTeam sessionsShown={shown} />
-        </Panel>
       </div>
+
+      <Panel
+        title="Coaching Team"
+        sub="Sessions completed of those due, and days worked of the days marked in the sheet."
+        right={
+          <span className="flex gap-4">
+            <LinkButton onClick={() => setActive("attendance")}>Attendance</LinkButton>
+            {isAdmin && <LinkButton onClick={() => setActive("coach-info")}>All coaches</LinkButton>}
+          </span>
+        }
+      >
+        <CoachingTeam sessionsShown={shown} />
+      </Panel>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="This Week and Coming Up" sub="The PET timetable this week, and the next school events.">
@@ -200,12 +212,19 @@ export function RatePill({ rate }: { rate: number }) {
 // Admins also see inactive coaches, after the team and lighter; the school and
 // coaches never get them from the store.
 function CoachingTeam({ sessionsShown }: { sessionsShown: ReturnType<typeof useStore>["sessions"] }) {
-  const { coaches } = useStore();
+  const { coaches, attendance } = useStore();
   const today = todayISO();
-  const team = [...coaches.filter((c) => c.status === "Active"), ...coaches.filter((c) => c.status !== "Active")];
+  // Side by side, one male and one female coach beside each other (coaches.team_order).
+  const team = teamInOrder(coaches);
+  // Days worked of the working days marked in the sheet, up to today.
+  const monday = mondayOf(today);
+  const daysWorked = (coachId: string, from: string) => {
+    const marks = attendance.filter((a) => a.coachId === coachId && a.date >= from && a.date <= today && workingDay(a.status));
+    return marks.length ? `${marks.filter((a) => workedDay(a.status)).length}/${marks.length} days` : "Not marked";
+  };
   if (!team.length) return <p className="text-[14px] text-muted">No coaches yet.</p>;
   return (
-    <ul className="grid grid-cols-2 gap-3">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
       {team.map((c, i) => {
         const mine = sessionsShown.filter((s) => takes(s, c.id));
         const { Done: done, due } = tally(mine, today);
@@ -221,6 +240,18 @@ function CoachingTeam({ sessionsShown }: { sessionsShown: ReturnType<typeof useS
             <span className="mt-2 rounded-full bg-[#E3EEFF] px-3 py-0.5 text-[13px] font-bold text-[#0050C8]">
               {done} of {due} sessions
             </span>
+            {!inactive && (
+              <dl className="mt-3 w-full space-y-0.5 border-t border-line pt-2.5 text-[12.5px]" aria-label={`${c.name}'s attendance`}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-muted">This week</dt>
+                  <dd className="font-bold tabular-nums text-content">{daysWorked(c.id, monday)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-muted">This month</dt>
+                  <dd className="font-bold tabular-nums text-content">{daysWorked(c.id, `${today.slice(0, 7)}-01`)}</dd>
+                </div>
+              </dl>
+            )}
           </li>
         );
       })}

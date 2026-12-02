@@ -57,6 +57,7 @@ export function mapCoach(row: CoachRow): Coach {
     qualifications: row.qualifications,
     achievements: row.achievements,
     photoUrl: row.photo_url,
+    teamOrder: row.team_order,
   };
 }
 

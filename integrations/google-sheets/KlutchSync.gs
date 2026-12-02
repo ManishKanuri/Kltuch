@@ -82,7 +82,10 @@ function onSheetChange(e) {
   requestSync();
 }
 
-/** The dashboard's ping after a change there. */
+/**
+ * The dashboard's ping after a change there, or one attendance mark to write
+ * into the Coach Attendance tab ({ mark: { coachNames, date, code, at } }).
+ */
 function doPost(e) {
   var body = {};
   try {
@@ -92,8 +95,110 @@ function doPost(e) {
   }
   var secret = PropertiesService.getScriptProperties().getProperty('WEBHOOK_SECRET');
   if (!secret || body.secret !== secret) return ContentService.createTextOutput('refused');
+  if (body.mark) {
+    var result;
+    try {
+      result = writeMark(body.mark);
+    } catch (err) {
+      result = { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
   requestSync();
   return ContentService.createTextOutput('ok');
+}
+
+// ---------------------------------------------------------------- coach attendance
+
+var ATTENDANCE_TAB = 'Coach Attendance';
+var MARK_CODES = ['', 'P', 'A', 'L', 'HD', 'H', 'LT'];
+var MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/**
+ * Writes one coach's mark for one day into the Coach Attendance tab: the row
+ * whose COACH NAME matches, the column whose heading is that date. Only that
+ * cell changes. A mark older than the last one written to that cell is
+ * skipped, so two quick changes can't land in the wrong order.
+ */
+function writeMark(mark) {
+  if (!mark || !/^\d{4}-\d{2}-\d{2}$/.test(mark.date || '')) return { ok: false, error: 'The dashboard sent no date.' };
+  var code = String(mark.code || '').toUpperCase();
+  if (MARK_CODES.indexOf(code) < 0) return { ok: false, error: '"' + code + '" is not a mark (P, A, L, HD or H).' };
+  var names = (mark.coachNames || []).map(function (n) { return String(n).trim().toLowerCase(); }).filter(String);
+  if (!names.length) return { ok: false, error: 'The dashboard sent no coach.' };
+
+  var lock = LockService.getDocumentLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'The sheet was busy. Try the mark again.' };
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var key = 'MARK_AT ' + names[0] + ' ' + mark.date;
+    var at = Number(mark.at) || 0;
+    if (at && Number(props.getProperty(key) || 0) > at) return { ok: true, skipped: true, cell: '', error: '' };
+
+    var book = SpreadsheetApp.openById(props.getProperty('SHEET_ID') || SpreadsheetApp.getActiveSpreadsheet().getId());
+    var sheet = book.getSheetByName(ATTENDANCE_TAB);
+    if (!sheet) return { ok: false, error: 'The sheet has no "' + ATTENDANCE_TAB + '" tab.' };
+    var tz = book.getSpreadsheetTimeZone();
+    var values = sheet.getDataRange().getValues();
+    var shown = sheet.getDataRange().getDisplayValues();
+
+    var head = -1;
+    for (var r = 0; r < shown.length; r++) {
+      if (String(shown[r][0]).trim().toUpperCase().indexOf('COACH') === 0) {
+        head = r;
+        break;
+      }
+    }
+    if (head < 0) return { ok: false, error: 'The ' + ATTENDANCE_TAB + ' tab has lost its COACH NAME heading.' };
+
+    var col = -1;
+    for (var c = 1; c < shown[head].length; c++) {
+      if (sameDay(values[head][c], shown[head][c], mark.date, tz)) {
+        col = c;
+        break;
+      }
+    }
+    if (col < 0) return { ok: false, error: 'The ' + ATTENDANCE_TAB + ' tab has no column for ' + mark.date + '.' };
+
+    var row = -1;
+    for (r = head + 1; r < shown.length; r++) {
+      if (names.indexOf(String(shown[r][0]).trim().toLowerCase()) >= 0) {
+        row = r;
+        break;
+      }
+    }
+    if (row < 0) return { ok: false, error: 'The ' + ATTENDANCE_TAB + ' tab has no row for ' + mark.coachNames[0] + '.' };
+
+    var cell = sheet.getRange(row + 1, col + 1);
+    cell.setValue(code);
+    SpreadsheetApp.flush();
+    if (at) props.setProperty(key, String(at));
+    return { ok: true, cell: cell.getA1Notation(), before: shown[row][col], after: code };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** True when a heading cell (a date, or text such as "02 Nov") is the given yyyy-mm-dd. */
+function sameDay(value, text, iso, tz) {
+  var parts = iso.split('-');
+  var year = Number(parts[0]);
+  var month = Number(parts[1]);
+  var day = Number(parts[2]);
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value)) {
+    return Utilities.formatDate(value, tz, 'yyyy-MM-dd') === iso;
+  }
+  var t = String(text).trim().replace(/^[A-Za-z]{3,9},?\s+(?=\d)/, ''); // a leading weekday
+  var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return Number(m[1]) === year && Number(m[2]) === month && Number(m[3]) === day;
+  m = t.match(/^(\d{1,2})[\s\-\/.]+([A-Za-z]{3,9})\.?(?:[\s\-\/,]+(\d{4}|\d{2}))?$/);
+  if (m) {
+    var y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : year;
+    return Number(m[1]) === day && MONTH_NAMES.indexOf(m[2].slice(0, 3).toLowerCase()) + 1 === month && y === year;
+  }
+  m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})$/);
+  if (m) return Number(m[1]) === day && Number(m[2]) === month && (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) === year;
+  return false;
 }
 
 function syncOnTimer() {
