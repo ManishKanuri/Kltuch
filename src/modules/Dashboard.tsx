@@ -215,7 +215,7 @@ function CoachingTeam({ sessionsShown }: { sessionsShown: ReturnType<typeof useS
             key={c.id}
             className={`flex flex-col items-center rounded-xl border border-line bg-elevated/60 px-3 py-4 text-center ${inactive ? "opacity-55" : ""}`}
           >
-            <Avatar name={c.name} size={52} index={i} />
+            <Avatar name={c.name} size={52} index={i} photo={c.photoUrl} />
             <span className="mt-2 text-[16px] font-extrabold text-content">{c.name}</span>
             {c.sport && <span className="text-[13px] font-semibold text-muted">{inactive ? `${c.sport}, inactive` : c.sport}</span>}
             <span className="mt-2 rounded-full bg-[#E3EEFF] px-3 py-0.5 text-[13px] font-bold text-[#0050C8]">

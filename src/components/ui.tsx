@@ -596,10 +596,26 @@ export function Pagination({
 }
 
 // ---------------- People ----------------
-const AVATAR_TONES = ["bg-[#E3EEFF] text-[#0050C8]", "bg-[#FFE9D6] text-[#A84A00]", "bg-[#E4F4D8] text-[#1F6B26]", "bg-[#F0E9FF] text-[#6B2BD9]"];
+export const AVATAR_TONES = ["bg-[#E3EEFF] text-[#0050C8]", "bg-[#FFE9D6] text-[#A84A00]", "bg-[#E4F4D8] text-[#1F6B26]", "bg-[#F0E9FF] text-[#6B2BD9]"];
 
 /** Initials in a circle; the dashboard shows no photos. */
-export function Avatar({ name, size = 40, index = 0 }: { name: string; size?: number; index?: number }) {
+/** The small face crop of a coach's photo ("/coaches/kanna.jpg" -> "/coaches/kanna-face.jpg"). */
+export const facePhoto = (url: string) => url.replace(/^(\/coaches\/[a-z0-9-]+)\.jpg$/, "$1-face.jpg");
+
+export function Avatar({ name, size = 40, index = 0, photo }: { name: string; size?: number; index?: number; photo?: string | null }) {
+  if (photo)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- small static photos; no optimisation needed
+      <img
+        src={facePhoto(photo)}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        className="shrink-0 rounded-full bg-elevated object-cover ring-2 ring-surface"
+        style={{ width: size, height: size }}
+      />
+    );
   const initials = name
     .split(/\s+/)
     .map((w) => w[0])

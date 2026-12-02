@@ -5,13 +5,16 @@ import { PROGRAMME, curriculumDrills } from "@/lib/programme";
 import { sessionClass, weekDates, type Cell } from "@/lib/report";
 import { SHEET_STATUSES, sheetOrder, toSheetRow } from "@/lib/sheet";
 import { serviceClient, sheetAuthorised } from "@/lib/supabase/admin";
-import { mapCoach, mapCoachAttendance, mapEvent, mapSession } from "@/lib/supabase/mappers";
+import { mapCoach, mapEvent, mapSession } from "@/lib/supabase/mappers";
 import { SPORTS } from "@/lib/types";
 
 // The programme's data for the Google Sheet's script (integrations/google-sheets):
 // every session as a row of the sheet's Session Management tab, the lists for
 // its dropdowns, and summary tabs. Server-only: it reads with the secret key,
 // so it answers only requests carrying SHEETS_EXPORT_TOKEN.
+//
+// Attendance isn't here: the team marks it in the sheet's own Coach Attendance
+// tab, and it only goes sheet -> dashboard (src/lib/sheet-pull.ts).
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
@@ -42,11 +45,7 @@ export async function GET(request: Request) {
     all((a, b) => db.from("school_events").select("*").eq("school_id", school.id).order("event_date").range(a, b)),
   ]);
   const coaches = coachRows.map(mapCoach);
-  const attendanceRows = coaches.length
-    ? await all((a, b) => db.from("coach_attendance").select("*").in("coach_id", coaches.map((c) => c.id)).order("date").range(a, b))
-    : [];
   const sessions = sessionRecords.map(mapSession);
-  const attendance = attendanceRows.map(mapCoachAttendance);
   const events = eventRows.map(mapEvent);
   const today = todayISO();
   const coachName = (id: string | null) => coaches.find((c) => c.id === id)?.name ?? "";
@@ -61,10 +60,6 @@ export async function GET(request: Request) {
   const tabs: { name: string; rows: Cell[][] }[] = [
     { name: "Weekly Summary", rows: summary("Week", byWeek, (w) => [Number(w), weekDates(Number(w))]) },
     { name: "Class Summary", rows: summary("Class", byClass, (c) => [c]) },
-    {
-      name: "Coach Attendance",
-      rows: [["Date", "Coach", "Status"], ...attendance.map((a) => [a.date, coachName(a.coachId), a.status])],
-    },
     {
       name: "Coaches",
       rows: [

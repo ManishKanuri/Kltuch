@@ -1,15 +1,16 @@
 "use client";
 
-// Coaches Information (deck page 16): the coaching team at JGS. Admins and
-// the school see it; attendance stays with KLUTCH. Admins also see inactive
-// coaches, after the team and lighter; the school never gets them.
+// Coaches Information (deck page 16): the coaching team at JGS, each with a
+// photo, qualifications and achievements. Admins and the school see it;
+// attendance stays with KLUTCH. Admins also see inactive coaches, after the
+// team and lighter; the school never gets them.
 
 import { useStore } from "@/lib/store";
 import { todayISO } from "@/lib/dates";
 import { PROGRAMME, teachingWeek } from "@/lib/programme";
-import { SPORTS, SPORT_ICON } from "@/lib/types";
+import { SPORTS, SPORT_ICON, type Coach } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import { Avatar, BannerTitle, Card, LinkButton, PageHeader, Pill, SPORT_HEX, StatTile, TileRow } from "@/components/ui";
+import { AVATAR_TONES, BannerTitle, Card, LinkButton, PageHeader, Pill, SPORT_HEX, StatTile, TileRow } from "@/components/ui";
 import { byClass, sessionClass, takes } from "./shared";
 
 export default function CoachesInfo() {
@@ -37,54 +38,17 @@ export default function CoachesInfo() {
         {active.length === 0 ? (
           <p className="p-5 text-[15px] text-muted">No coaches yet.</p>
         ) : (
-          <ul className="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
-            {[...active, ...inactive].map((c, i) => {
-              // The classes this coach takes this week (two coaches can share a sport).
-              const classes = [...new Set(sessions.filter((s) => takes(s, c.id) && s.teachingWeek === (week ?? 1)).map(sessionClass))].sort(byClass);
-              const color = c.sport ? SPORT_HEX[c.sport] : "#94A3B8";
-              return (
-                <li
-                  key={c.id}
-                  className={`relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card ${c.status === "Active" ? "" : "opacity-55"}`}
-                >
-                  <div className="relative flex items-center gap-4 px-5 pb-4 pt-5" style={{ background: `linear-gradient(135deg, ${color}1F, transparent 70%)` }}>
-                    <Avatar name={c.name} size={64} index={i} />
-                    <div className="min-w-0">
-                      <div className="text-[1.5rem] font-black leading-tight text-content">{c.name}</div>
-                      <div className="text-[16px] font-bold text-content">{c.sport ? `${c.sport} Coach` : "Sport to be set"}</div>
-                      {c.status !== "Active" && (
-                        <span className="mt-1 inline-block">
-                          <Pill tone="grey">Inactive</Pill>
-                        </span>
-                      )}
-                    </div>
-                    {c.sport && (
-                      <Icon name={SPORT_ICON[c.sport]} size={44} strokeWidth={1.5} className="absolute right-4 top-4 opacity-90" style={{ color }} />
-                    )}
-                  </div>
-                  <ul className="flex-1 space-y-2.5 border-t border-line px-5 py-4 text-[14.5px] text-content">
-                    {(c.qualification || isAdmin) && <Line icon="layers">{c.qualification ?? <Missing />}</Line>}
-                    {(c.experienceYears !== null || isAdmin) && (
-                      <Line icon="award">{c.experienceYears !== null ? `${c.experienceYears}+ years experience` : <Missing />}</Line>
-                    )}
-                    {c.specialisation && <Line icon="users">Specialisation: {c.specialisation}</Line>}
-                    <Line icon="school">{classes.length ? `This week: ${classes.join(", ")}` : "No classes this week"}</Line>
-                    {(c.phone || isAdmin) && (
-                      <Line icon="phone">
-                        {c.phone ? (
-                          <a href={`tel:${c.phone}`} className="font-semibold text-accent hover:underline">
-                            {c.phone}
-                          </a>
-                        ) : (
-                          <Missing />
-                        )}
-                      </Line>
-                    )}
-                  </ul>
-                  <span aria-hidden className="h-1.5" style={{ background: color }} />
-                </li>
-              );
-            })}
+          <ul className="grid items-start gap-5 p-5 xl:grid-cols-2">
+            {[...active, ...inactive].map((c, i) => (
+              <CoachProfile
+                key={c.id}
+                coach={c}
+                index={i}
+                isAdmin={isAdmin}
+                // The classes this coach takes this week (two coaches can share a sport).
+                classes={[...new Set(sessions.filter((s) => takes(s, c.id) && s.teachingWeek === (week ?? 1)).map(sessionClass))].sort(byClass)}
+              />
+            ))}
           </ul>
         )}
       </Card>
@@ -94,6 +58,111 @@ export default function CoachesInfo() {
         </p>
       )}
     </div>
+  );
+}
+
+function CoachProfile({ coach: c, index, isAdmin, classes }: { coach: Coach; index: number; isAdmin: boolean; classes: string[] }) {
+  const color = c.sport ? SPORT_HEX[c.sport] : "#94A3B8";
+  const shownName = c.fullName ?? c.name;
+  // "Tholla Kannarao" is "Kanna" in the session plan; say so where it isn't obvious.
+  const alias = c.fullName && !c.fullName.toLowerCase().split(/[\s.]+/).includes(c.name.toLowerCase()) ? c.name : null;
+  const expertise = (c.specialisation ?? "")
+    .split(/\s*[,·|]\s*/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const qualifications = c.qualifications.length ? c.qualifications : c.qualification ? [c.qualification] : [];
+  const initials = shownName
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <li className={`relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:flex-row ${c.status === "Active" ? "" : "opacity-55"}`}>
+      <div className="relative aspect-[4/3] shrink-0 overflow-hidden sm:aspect-auto sm:min-h-[12rem] sm:w-[12.5rem]" style={{ background: `linear-gradient(160deg, ${color}33, ${color}0D 70%)` }}>
+        {c.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- static photos sized for this card
+          <img src={c.photoUrl} alt={`${shownName}, ${c.headline ?? "KLUTCH coach"}`} width={640} height={800} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[50%_18%]" />
+        ) : (
+          <span aria-hidden className={`absolute inset-0 flex items-center justify-center text-[3.25rem] font-black ${AVATAR_TONES[index % AVATAR_TONES.length]}`}>
+            {initials}
+          </span>
+        )}
+        {c.sport && (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[12.5px] font-extrabold text-[#0B2550] shadow-sm">
+            <Icon name={SPORT_ICON[c.sport]} size={15} strokeWidth={2} style={{ color }} />
+            {c.sport} at JGS
+          </span>
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col px-5 pb-5 pt-4">
+        <div className="flex flex-wrap items-baseline gap-x-2.5">
+          <h3 className="text-[1.375rem] font-black leading-tight text-content">{shownName}</h3>
+          {c.status !== "Active" && <Pill tone="grey">Inactive</Pill>}
+        </div>
+        <p className="mt-0.5 text-[14.5px] font-bold text-content/80">{c.headline ?? (c.sport ? `${c.sport} Coach` : "Sport to be set")}</p>
+        {alias && <p className="text-[12.5px] text-muted">Shown as {alias} in the session plan</p>}
+        {c.bio && <p className="mt-2.5 text-[14px] leading-relaxed text-content">{c.bio}</p>}
+
+        <div className="mt-3 grid gap-3 text-[13.5px] text-content md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          {(qualifications.length > 0 || isAdmin) && (
+            <Facts icon="award" title="Qualifications">
+              {qualifications.length ? qualifications.map((q) => <li key={q}>{q}</li>) : <li className="text-muted">Not added yet</li>}
+            </Facts>
+          )}
+          {c.achievements.length > 0 && (
+            <Facts icon="medal" title="Achievements">
+              {c.achievements.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </Facts>
+          )}
+        </div>
+        {c.experienceYears !== null && <p className="mt-2 text-[13.5px] text-content">{c.experienceYears}+ years of coaching experience</p>}
+
+        {expertise.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Core expertise">
+            {expertise.map((x) => (
+              <li key={x} className="rounded-full border border-line bg-elevated px-2.5 py-0.5 text-[12.5px] font-semibold text-content">
+                {x}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <ul className="mt-auto space-y-1.5 border-t border-line pt-3 text-[13.5px] text-content [&:not(:first-child)]:mt-4">
+          <Line icon="school">{classes.length ? `This week: ${classes.join(", ")}` : "No classes this week"}</Line>
+          {(c.phone || isAdmin) && (
+            <Line icon="phone">
+              {c.phone ? (
+                <a href={`tel:${c.phone}`} className="font-semibold text-accent hover:underline">
+                  {c.phone}
+                </a>
+              ) : (
+                <Missing />
+              )}
+            </Line>
+          )}
+        </ul>
+      </div>
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1.5" style={{ background: color }} />
+    </li>
+  );
+}
+
+function Facts({ icon, title, children }: { icon: "award" | "medal"; title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h4 className="flex items-center gap-1.5 text-[13px] font-extrabold text-content">
+        <Icon name={icon} size={16} className="text-klutch-orange" />
+        {title}
+      </h4>
+      <ul className="mt-1 space-y-1 pl-[1.375rem] leading-snug [&>li]:relative [&>li]:before:absolute [&>li]:before:-left-3 [&>li]:before:top-[0.55em] [&>li]:before:h-1 [&>li]:before:w-1 [&>li]:before:rounded-full [&>li]:before:bg-faint">
+        {children}
+      </ul>
+    </section>
   );
 }
 

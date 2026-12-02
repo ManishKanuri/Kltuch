@@ -8,7 +8,7 @@ import { useStore } from "@/lib/store";
 import { deliveryRate, tally, tallyBy } from "@/lib/analytics";
 import { monthLabel, shortDay, todayISO } from "@/lib/dates";
 import { PROGRAMME } from "@/lib/programme";
-import type { Coach, CoachAttendance, Session } from "@/lib/types";
+import { workedDay, workingDay, type AttendanceStatus, type Coach, type CoachAttendance, type Session } from "@/lib/types";
 import { BUCKET_HEX, Donut, DonutKey, GroupedBars, HBars, PAIR_HEX } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import {
@@ -40,8 +40,8 @@ interface CoachNumbers {
   completed: number;
   extra: number; // completed sessions added outside the timetable
   rate: number | null;
-  workingDays: number; // days up to today on which the coach had sessions
-  daysWorked: number; // days marked present or late
+  workingDays: number; // days marked in the sheet's Coach Attendance, holidays aside
+  daysWorked: number; // days marked present, late or half day
   attendance: number | null;
   marks: CoachAttendance[];
 }
@@ -51,9 +51,9 @@ const coachLabel = (c: Coach) => (c.status === "Active" ? c.name : `${c.name} (i
 function numbersFor(coach: Coach, sessions: Session[], attendance: CoachAttendance[], today: string, inPeriod: (d: string) => boolean): CoachNumbers {
   const mine = sessions.filter((s) => takes(s, coach.id) && inPeriod(s.date));
   const t = tally(mine, today);
-  const workingDays = new Set(mine.filter((s) => s.date <= today).map((s) => s.date)).size;
-  const marks = attendance.filter((a) => a.coachId === coach.id && inPeriod(a.date));
-  const daysWorked = marks.filter((m) => m.status !== "Absent").length;
+  const marks = attendance.filter((a) => a.coachId === coach.id && inPeriod(a.date) && a.date <= today);
+  const workingDays = marks.filter((m) => workingDay(m.status)).length;
+  const daysWorked = marks.filter((m) => workedDay(m.status)).length;
   return {
     coach,
     sessions: mine,
@@ -151,7 +151,7 @@ function Team({ team }: { team: CoachNumbers[] }) {
           <h2 className="flex items-center gap-3 text-[1.25rem] font-extrabold text-content">
             Coach Performance &amp; Workload <span aria-hidden className="h-[3px] w-9 rounded-full bg-klutch-orange" />
           </h2>
-          <p className="text-[13.5px] text-muted">Working days are days the coach had sessions; days worked are days marked present or late.</p>
+          <p className="text-[13.5px] text-muted">Working days are the days marked in the sheet&rsquo;s Coach Attendance, holidays aside; days worked are present, late or half days.</p>
         </div>
         <Table className="rounded-none">
           <THead>
@@ -170,7 +170,7 @@ function Team({ team }: { team: CoachNumbers[] }) {
               <Tr key={n.coach.id} faded={n.coach.status !== "Active"}>
                 <Td>
                   <span className="flex items-center gap-3">
-                    <Avatar name={n.coach.name} size={36} index={i} />
+                    <Avatar name={n.coach.name} size={36} index={i} photo={n.coach.photoUrl} />
                     <span>
                       <span className="block text-[15.5px] font-extrabold">{n.coach.name}</span>
                       {n.coach.status !== "Active" && <span className="text-[12.5px] font-semibold text-muted">Inactive</span>}
@@ -222,12 +222,8 @@ function Team({ team }: { team: CoachNumbers[] }) {
           <div className="flex flex-col items-center gap-5 sm:flex-row xl:flex-col 2xl:flex-row">
             <Donut
               size={156}
-              segments={[
-                { label: "Present", value: marks.filter((m) => m.status === "Present").length, color: "#4CBB17" },
-                { label: "Late", value: marks.filter((m) => m.status === "Late").length, color: BUCKET_HEX.Postponed },
-                { label: "Absent", value: marks.filter((m) => m.status === "Absent").length, color: BUCKET_HEX.Missed },
-              ]}
-              label="Attendance marks: present, late and absent"
+              segments={attendanceSegments(marks)}
+              label="Attendance marks: present, half day, leave and absent"
               center={
                 <>
                   <span className="text-[1.75rem] font-black leading-none tabular-nums">{attendanceRate === null ? "—" : `${attendanceRate}%`}</span>
@@ -236,14 +232,7 @@ function Team({ team }: { team: CoachNumbers[] }) {
               }
             />
             <div className="w-full flex-1">
-              <DonutKey
-                segments={[
-                  { label: "Present", value: marks.filter((m) => m.status === "Present").length, color: "#4CBB17" },
-                  { label: "Late", value: marks.filter((m) => m.status === "Late").length, color: BUCKET_HEX.Postponed },
-                  { label: "Absent", value: marks.filter((m) => m.status === "Absent").length, color: BUCKET_HEX.Missed },
-                ]}
-                showZero
-              />
+              <DonutKey segments={attendanceSegments(marks)} showZero />
             </div>
           </div>
         </Panel>
@@ -264,7 +253,7 @@ function OneCoach({ n, today }: { n: CoachNumbers; today: string }) {
     <>
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
         <Card className="flex items-center gap-4 border-l-4 border-l-[#4CBB17] p-5">
-          <Avatar name={n.coach.name} size={64} />
+          <Avatar name={n.coach.name} size={64} photo={n.coach.photoUrl} />
           <div className="min-w-0 flex-1">
             <div className="text-[1.625rem] font-black leading-tight text-content">{n.coach.name}</div>
             <div className="text-[15px] text-content">Sport: {n.coach.sport ?? "not set"}</div>
@@ -309,8 +298,13 @@ function OneCoach({ n, today }: { n: CoachNumbers; today: string }) {
             <Big icon="users" value={avgStudents === null ? "—" : String(avgStudents)} label="Avg. students per session" />
           </div>
           <p className="mt-4 text-[13.5px] text-muted">
-            {n.daysWorked} of {n.workingDays} working days marked present or late
-            {n.marks.some((m) => m.status === "Late") ? `, ${n.marks.filter((m) => m.status === "Late").length} late` : ""}.
+            {n.daysWorked} of {n.workingDays} working days worked
+            {(["Half Day", "Leave", "Absent", "Late"] as const)
+              .map((st) => [st, n.marks.filter((m) => m.status === st).length] as const)
+              .filter(([, count]) => count > 0)
+              .map(([st, count]) => `, ${count} ${st === "Half Day" ? `half day${count === 1 ? "" : "s"}` : st === "Leave" ? "on leave" : st.toLowerCase()}`)
+              .join("")}
+            .
           </p>
         </Panel>
       </div>
@@ -384,4 +378,17 @@ function Big({ icon, value, label }: { icon: "users" | "school"; value: string; 
       </div>
     </div>
   );
+}
+
+// Late shows only when the dashboard has late marks from before the sheet
+// took over attendance; the sheet marks P, HD, L, A and H.
+function attendanceSegments(marks: CoachAttendance[]) {
+  const count = (st: AttendanceStatus) => marks.filter((m) => m.status === st).length;
+  return [
+    { label: "Present", value: count("Present"), color: "#4CBB17" },
+    ...(count("Late") ? [{ label: "Late", value: count("Late"), color: "#E07B00" }] : []),
+    { label: "Half day", value: count("Half Day"), color: BUCKET_HEX.Postponed },
+    { label: "Leave", value: count("Leave"), color: BUCKET_HEX["Not reported"] },
+    { label: "Absent", value: count("Absent"), color: BUCKET_HEX.Missed },
+  ];
 }

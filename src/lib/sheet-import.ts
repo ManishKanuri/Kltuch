@@ -1,6 +1,7 @@
 // Applies edits made in the session sheet to the dashboard (server only; it
 // writes with the secret key). Used by /api/sheet-import, which the sheet's
-// script calls, and by scripts/import-sheet.ts for the first load.
+// script calls; by the dashboard's own pull of the sheet (sheet-pull.ts); and
+// by scripts/import-sheet.ts for the first load.
 //
 // Each row the script sends is one the sheet changed since the last sync:
 //   - a row with a SESSION ID updates that session;
@@ -81,20 +82,29 @@ interface Wanted {
   remarks: string | null | undefined;
 }
 
-export async function importSheet(db: Db, request: ImportRequest, options: { replaceAll?: boolean } = {}): Promise<ImportResult> {
+export interface ImportOptions {
+  /** Remove every session the rows don't name (the first load). */
+  replaceAll?: boolean;
+  /** Remove exactly these sessions (the pull: rows gone from the sheet since it last looked). */
+  remove?: string[];
+}
+
+export async function importSheet(db: Db, request: ImportRequest, options: ImportOptions = {}): Promise<ImportResult> {
   const result: ImportResult = { updated: 0, created: [], deleted: 0, waiting: [], errors: [], warnings: [] };
 
   const { data: school, error: schoolError } = await db.from("schools").select("id").eq("name", PROGRAMME.schoolName).single();
   if (schoolError || !school) throw new Error("The programme's school isn't in the database.");
 
   const [{ data: coachRows, error: coachError }, sessions] = await Promise.all([
-    db.from("coaches").select("id, name").eq("assigned_school_id", school.id),
+    db.from("coaches").select("id, name, full_name").eq("assigned_school_id", school.id),
     allSessions(db, school.id),
   ]);
   if (coachError) throw coachError;
 
+  // The sheet uses short names (Kanna); a full name (Tholla Kannarao) works too.
   const coachByName = new Map<string, string>();
-  for (const c of coachRows ?? []) if (!coachByName.has(c.name.trim().toLowerCase())) coachByName.set(c.name.trim().toLowerCase(), c.id);
+  for (const c of coachRows ?? [])
+    for (const n of [c.name, c.full_name]) if (n && !coachByName.has(n.trim().toLowerCase())) coachByName.set(n.trim().toLowerCase(), c.id);
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const claimed = new Set(request.presentIds.filter((id) => byId.has(id)));
   const seen = new Set<string>();
@@ -172,6 +182,16 @@ export async function importSheet(db: Db, request: ImportRequest, options: { rep
     doomed = sessions.filter((s) => !touched.has(s.id) && !claimed.has(s.id));
     const recorded = doomed.filter((s) => s.status !== "Not reported");
     if (recorded.length) throw new Error(`${recorded.length} recorded sessions aren't in the sheet; nothing was changed.`);
+  } else if (options.remove) {
+    const gone = new Set(options.remove);
+    doomed = sessions.filter((s) => gone.has(s.id) && !touched.has(s.id));
+    if (doomed.length > MAX_DELETES(sessions.length)) {
+      result.warnings.push(
+        `${doomed.length} sessions disappeared from the sheet at once, so the dashboard kept them. ` +
+          "If they should go, delete them in Session Management, or put the rows back in the sheet."
+      );
+      doomed = [];
+    }
   } else if (request.lastSyncedAt) {
     const present = new Set(request.presentIds);
     const since = Date.parse(request.lastSyncedAt);

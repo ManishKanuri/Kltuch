@@ -61,10 +61,12 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-// Skips the sign-in redirect: the Google Sheet feed (it checks its own token)
-// and "Forgot password?" (for people who can't sign in).
+// Skips the sign-in redirect: the Google Sheet feed (it checks its own token),
+// the dashboard's read of the sheet (the database's schedule calls it without
+// signing in; it only reads the sheet) and "Forgot password?" (for people who
+// can't sign in).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/sheet-export|api/sheet-import|api/forgot-password|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/sheet-export|api/sheet-import|api/sheet-pull|api/forgot-password|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

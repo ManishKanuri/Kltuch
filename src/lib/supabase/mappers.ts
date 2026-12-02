@@ -51,6 +51,12 @@ export function mapCoach(row: CoachRow): Coach {
     specialisation: row.specialisation,
     joiningDate: row.joining_date,
     endDate: row.end_date,
+    fullName: row.full_name,
+    headline: row.headline,
+    bio: row.bio,
+    qualifications: row.qualifications,
+    achievements: row.achievements,
+    photoUrl: row.photo_url,
   };
 }
 

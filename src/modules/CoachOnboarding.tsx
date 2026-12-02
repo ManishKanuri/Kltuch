@@ -132,7 +132,7 @@ export default function CoachOnboarding() {
                 <Td className="text-muted">{i + 1}</Td>
                 <Td>
                   <span className="flex items-center gap-3">
-                    <Avatar name={c.name} size={42} index={i} />
+                    <Avatar name={c.name} size={42} index={i} photo={c.photoUrl} />
                     <span>
                       <span className="block text-[16px] font-extrabold">{c.name}</span>
                       <span className="text-[12.5px] text-muted">{c.phone || "No phone yet"}</span>
@@ -186,6 +186,11 @@ function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => v
     specialisation: coach?.specialisation ?? "",
     joiningDate: coach?.joiningDate ?? "",
     endDate: coach?.endDate ?? "",
+    fullName: coach?.fullName ?? "",
+    headline: coach?.headline ?? "",
+    bio: coach?.bio ?? "",
+    qualifications: (coach?.qualifications ?? []).join("\n"),
+    achievements: (coach?.achievements ?? []).join("\n"),
   });
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -196,6 +201,14 @@ function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => v
     const years = form.experienceYears.trim() === "" ? null : Number(form.experienceYears);
     if (years !== null && (!Number.isInteger(years) || years < 0 || years > 60)) return toast("Experience should be a whole number of years.");
     if (form.endDate && form.joiningDate && form.endDate < form.joiningDate) return toast("The end date can't be before the joining date.");
+    const lines = (text: string) =>
+      text
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+    const qualifications = lines(form.qualifications);
+    const achievements = lines(form.achievements);
+    if (qualifications.length > 12 || achievements.length > 12) return toast("Keep qualifications and achievements to 12 lines each.");
     const patch: CoachPatch & { name: string } = {
       name,
       phone: form.phone.trim(),
@@ -205,6 +218,11 @@ function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => v
       specialisation: form.specialisation.trim() || null,
       joiningDate: form.joiningDate || null,
       endDate: form.endDate || null,
+      fullName: form.fullName.trim() || null,
+      headline: form.headline.trim() || null,
+      bio: form.bio.trim() || null,
+      qualifications,
+      achievements,
     };
     setSaving(true);
     const ok = coach ? await updateCoach(coach.id, patch) : await addCoach(patch);
@@ -216,11 +234,30 @@ function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => v
 
   return (
     <Modal onClose={onClose} className="max-w-2xl" label={coach ? `Edit ${coach.name}` : "Add a coach"}>
-      <ModalHeader title={coach ? `Edit ${coach.name}` : "Add a coach"} sub="Name, sport, qualifications and phone show to the school on Coaches." onClose={onClose} />
+      <ModalHeader title={coach ? `Edit ${coach.name}` : "Add a coach"} sub="Everything but the dates shows to the school on Coaches." onClose={onClose} />
       <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
-        <Field label="Name">
+        <Field label="Name" hint="As the session sheet writes it in COACH 1 and COACH 2.">
           <input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={80} className="k-field" />
         </Field>
+        <Field label="Full name">
+          <input value={form.fullName} onChange={(e) => set("fullName", e.target.value)} maxLength={80} placeholder="Tholla Kannarao" className="k-field" />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Headline">
+            <input
+              value={form.headline}
+              onChange={(e) => set("headline", e.target.value)}
+              maxLength={120}
+              placeholder="Certified Basketball Coach | TBA State Referee"
+              className="k-field"
+            />
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field label="About">
+            <textarea value={form.bio} onChange={(e) => set("bio", e.target.value)} maxLength={600} rows={3} className="k-field" />
+          </Field>
+        </div>
         <Field label="Phone">
           <input value={form.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" maxLength={20} placeholder="+91 98xxx xxxxx" className="k-field" />
         </Field>
@@ -232,13 +269,13 @@ function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => v
             ))}
           </select>
         </Field>
-        <Field label="Qualification">
+        <Field label="Main qualification" hint="Shown in tables.">
           <input value={form.qualification} onChange={(e) => set("qualification", e.target.value)} maxLength={80} placeholder="B.P.Ed" className="k-field" />
         </Field>
         <Field label="Experience (years)">
           <input type="number" min={0} max={60} value={form.experienceYears} onChange={(e) => set("experienceYears", e.target.value)} className="k-field" />
         </Field>
-        <Field label="Specialisation">
+        <Field label="Core expertise" hint="Separate with commas.">
           <input
             value={form.specialisation}
             onChange={(e) => set("specialisation", e.target.value)}
@@ -246,6 +283,12 @@ function CoachDialog({ coach, onClose }: { coach: Coach | null; onClose: () => v
             placeholder="Skill development, team play"
             className="k-field"
           />
+        </Field>
+        <Field label="Qualifications" hint="One per line.">
+          <textarea value={form.qualifications} onChange={(e) => set("qualifications", e.target.value)} rows={3} className="k-field" />
+        </Field>
+        <Field label="Achievements" hint="One per line.">
+          <textarea value={form.achievements} onChange={(e) => set("achievements", e.target.value)} rows={3} className="k-field" />
         </Field>
         <Field label="Joining date" hint="Sessions before this date go to other coaches.">
           <input type="date" value={form.joiningDate} onChange={(e) => set("joiningDate", e.target.value)} className="k-field" />

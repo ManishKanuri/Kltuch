@@ -19,6 +19,7 @@ import {
 import { SPORTS, type Session, type SessionStatus, type Sport } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { CoachNames, RecordDialog, timeRange, useDrillSuggestions } from "@/components/session";
+import { SheetSyncPanel } from "@/components/sheet-sync";
 import {
   Card,
   Empty,
@@ -94,6 +95,8 @@ export default function SessionManagement() {
       </div>
 
       {tab === "register" ? <Register /> : <WeekView />}
+
+      <SheetSyncPanel />
 
       {adding && <AddSessionDialog onClose={() => setAdding(false)} />}
       {closing && <SchoolClosedDialog onClose={() => setClosing(false)} />}
@@ -402,7 +405,7 @@ function WeekView() {
 
         {inWeek.length === 0 ? (
           <p className="rounded-xl bg-elevated px-4 py-6 text-center text-[15px] text-muted">
-            No sessions in this week yet. Add them in the session sheet, or with Add session above.
+            No sessions in this week yet. Add them in the session sheet (they show here within a minute), or with Add session above.
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
@@ -449,35 +452,26 @@ function WeekView() {
         )}
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Coaches This Week" sub="Sessions each coach leads (Coach 1) or assists (Coach 2).">
-          <ul className="divide-y divide-line">
-            {load.map(({ coach, lead, assist, classes }) => (
-              <li key={coach.id} className="py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[15.5px] font-extrabold text-content">
-                    {coach.name} <span className="font-semibold text-muted">{coach.sport ?? "no sport set"}</span>
-                  </span>
-                  <span className="text-[14px] font-bold tabular-nums text-content">
-                    {lead} led{assist ? `, ${assist} assisted` : ""}
-                  </span>
-                </div>
-                <div className="mt-1 text-[13px] text-muted">{classes.length ? classes.join(", ") : "No sessions this week"}</div>
-              </li>
-            ))}
-          </ul>
-          {inWeek.some((s) => !s.coachId && !s.assistantCoachId) && (
-            <Note>{inWeek.filter((s) => !s.coachId && !s.assistantCoachId).length} sessions this week have no coach yet.</Note>
-          )}
-        </Panel>
-
-        <Panel title="Adding Weeks" sub="The session sheet is the plan.">
-          <p className="text-[14.5px] leading-relaxed text-content">
-            New weeks come from the KLUTCH session sheet: add the rows there (date, class, section, sport and coaches) and they appear
-            here within seconds. A session added here with Add session appears in the sheet too.
-          </p>
-        </Panel>
-      </div>
+      <Panel title="Coaches This Week" sub="Sessions each coach leads (Coach 1) or assists (Coach 2).">
+        <ul className="divide-y divide-line">
+          {load.map(({ coach, lead, assist, classes }) => (
+            <li key={coach.id} className="py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[15.5px] font-extrabold text-content">
+                  {coach.name} <span className="font-semibold text-muted">{coach.sport ?? "no sport set"}</span>
+                </span>
+                <span className="text-[14px] font-bold tabular-nums text-content">
+                  {lead} led{assist ? `, ${assist} assisted` : ""}
+                </span>
+              </div>
+              <div className="mt-1 text-[13px] text-muted">{classes.length ? classes.join(", ") : "No sessions this week"}</div>
+            </li>
+          ))}
+        </ul>
+        {inWeek.some((s) => !s.coachId && !s.assistantCoachId) && (
+          <Note>{inWeek.filter((s) => !s.coachId && !s.assistantCoachId).length} sessions this week have no coach yet.</Note>
+        )}
+      </Panel>
 
       {record && <RecordDialog session={record} onClose={() => setRecord(null)} />}
     </>

@@ -17,16 +17,17 @@ Live: https://kltuch.vercel.app
   - Session Tracking: Session tracking, Session management (record sessions,
     both coaches, the drill or activity, students taking part, extra sessions,
     school-closed days).
-  - Coach Management: Coaches, Attendance (present, late, absent), Coach
-    analytics, Onboarding.
+  - Coach Management: Coaches, Attendance (as the sheet's Coach Attendance tab
+    marks it: present, half day, leave, absent, holiday), Coach analytics,
+    Onboarding.
   - Curriculum, Tournaments & Events, and, once sign-in is on, User Management
     (approving access).
 - **School** views only: Dashboard (programme progress, the planned sport mix,
   week by week, skills practised, every section's season so far, sports each
   class played, missed sessions and why, this week and coming up), Session
-  Tracking, Tournaments & Events, Coaches (name, sport, classes,
-  qualifications, phone). It never sees coach attendance, KLUTCH's remarks or
-  the curriculum.
+  Tracking, Tournaments & Events, Coaches (photo, full name, headline, about,
+  qualifications, achievements, expertise, sport, classes, phone). It never
+  sees coach attendance, KLUTCH's remarks or the curriculum.
 - **Inactive coaches** (Coach Management > Onboarding) disappear from the
   school and coach views, including the sessions they took (the other coach on
   each stays). Admins still see them, lighter.
@@ -82,8 +83,8 @@ emails: `set -a && source .env.local && set +a && npx tsx scripts/set-email-temp
 ## The programme data
 
 **The KLUTCH session sheet is the plan** (since 29 November 2026). Its
-Session Management tab lists every session, and the dashboard and the sheet
-stay in step both ways (see "The session sheet" below). Each session has:
+Session Management tab lists every session, and the dashboard reads it every
+minute (see "The session sheet" below). Each session has:
 
 - a date, class and section, but no period or time (the sheet has none);
 - a sport and the drill or activity taught;
@@ -91,8 +92,9 @@ stay in step both ways (see "The session sheet" below). Each session has:
 - a status: Done, Not Done, Cancelled, Postponed, Holiday, or blank (not
   recorded).
 
-Sessions are in the dashboard for 2–28 November, the weeks in the sheet.
-Later weeks get added in the sheet (or the dashboard) once they're planned.
+Sessions are in the dashboard for every week the sheet has (2 November to
+12 December on 2 December 2026). New weeks added in the sheet show up within a
+minute.
 In November the sheet shows each class alternating Basketball and Volleyball
 week by week. The sheet decides which class plays which sport; there is no
 rotation in the code any more.
@@ -121,14 +123,26 @@ every chart also has a legend and a table view.
 
 ## The session sheet (Google Sheets) and Excel
 
-- **The session sheet and the dashboard are kept in step both ways.**
-  `integrations/google-sheets` has the Apps Script, a 10-minute setup and the
-  rules for working in the sheet. Edits in the sheet reach the dashboard
-  through `/api/sheet-import` (`src/lib/sheet-import.ts`), and dashboard
-  changes reach the sheet through `/api/sheet-export`. The row format is in
+- **The dashboard reads the sheet every minute** (since 2 December 2026;
+  `src/lib/sheet-pull.ts`). A database schedule (`pg_cron`) calls
+  `/api/sheet-pull`, and so does the dashboard whenever it opens. It downloads
+  the Session Management and Coach Attendance tabs and applies only what
+  changed in the sheet since the last read, so an edit made in the dashboard
+  stays until that row changes in the sheet. Rows it can't load (an unknown
+  coach, a sport it doesn't have) are listed in Session Management > Session
+  Sheet, with the reason. It never removes more than about one session in
+  ten at once.
+- It needs the sheet shared as **anyone with the link can view** (Viewer, not
+  Editor) and the sheet's ID in `SHEET_ID` (server only; `.env.local` and
+  Vercel). `scripts/pull-sheet.ts` shows what a pull would change.
+- **Dashboard changes reach the sheet** only through the sheet's Apps Script
+  (`integrations/google-sheets`, a 10-minute setup): dashboard changes go out
+  through `/api/sheet-export`, and the script also sends sheet edits in
+  through `/api/sheet-import` straight away. The row format is in
   `src/lib/sheet.ts`.
-- The sheet was first loaded with `scripts/import-sheet.ts`. It replaced the
-  earlier plan's unrecorded sessions and refuses to remove a recorded one.
+- The sheet was first loaded with `scripts/import-sheet.ts` (29 November). It
+  replaced the earlier plan's unrecorded sessions and refuses to remove a
+  recorded one.
 - **Export (Excel)** buttons download `.xlsx` files of what's on screen.
 
 ## Run it
@@ -142,8 +156,9 @@ npm run build    # production build
 Needs `.env.local` with `NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (server and scripts
 only), `SUPABASE_ACCESS_TOKEN` (Supabase CLI and `scripts/connect-sheet.ts`
-only), and `SHEETS_EXPORT_TOKEN` (the Google Sheet feed; also set it in Vercel).
-The file is git-ignored.
+only), `SHEETS_EXPORT_TOKEN` (the Google Sheet feed; also set it in Vercel) and
+`SHEET_ID` (the session sheet the dashboard reads; also in Vercel). The file is
+git-ignored.
 
 Set up the school, houses and coaches (safe to rerun). Sessions come from
 the session sheet, not from this script:
@@ -161,9 +176,10 @@ database with their sample rows; the app doesn't read them.
 ```
 src/
   app/          root layout, login, request-access, api/invite-user (approve),
-                api/users, api/forgot-password, api/sheet-export, api/sheet-import
+                api/users, api/forgot-password, api/sheet-export, api/sheet-import,
+                api/sheet-pull
   components/   shell (sidebar, header, start screens), auth (sign-in frame),
-                charts, session dialogs, shared UI, icons
+                charts, session dialogs, sheet sync status, shared UI, icons
   lib/          programme plan and coach rule, analytics, report rows, store
                 (data + saves), sheet rows and import, attention items, types, dates
   modules/      Dashboard, MyWeek, SessionTracking, ClassAnalytics, CoachesInfo,

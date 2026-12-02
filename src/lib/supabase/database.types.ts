@@ -27,6 +27,7 @@ export type Database = {
           school_name: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -59,18 +60,19 @@ export type Database = {
           created_at: string
           date: string
           id: string
-          ratings: Json
+          ratings: NonNullable<Json>
           student_id: string | null
           student_name: string
           term: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
           date: string
           id?: string
-          ratings: Json
+          ratings: NonNullable<Json>
           student_id?: string | null
           student_name: string
           term: string
@@ -81,7 +83,7 @@ export type Database = {
           created_at?: string
           date?: string
           id?: string
-          ratings?: Json
+          ratings?: NonNullable<Json>
           student_id?: string | null
           student_name?: string
           term?: string
@@ -113,6 +115,7 @@ export type Database = {
           rescheduled_date: string | null
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           cancelled_by: Database["public"]["Enums"]["cancelled_by"]
           created_at?: string
@@ -147,6 +150,7 @@ export type Database = {
           start_time: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
@@ -182,6 +186,7 @@ export type Database = {
           sport: Database["public"]["Enums"]["sport"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_name: string
           coach_id: string
@@ -228,6 +233,7 @@ export type Database = {
           present: boolean
           status: string
         }
+        ComputedFields: never
         Insert: {
           coach_id: string
           created_at?: string
@@ -256,31 +262,44 @@ export type Database = {
       }
       coaches: {
         Row: {
+          achievements: string[]
           assigned_school_id: string
+          bio: string | null
           created_at: string
           end_date: string | null
           experience_years: number | null
+          full_name: string | null
+          headline: string | null
           id: string
           joining_date: string | null
           name: string
           phone: string
+          photo_url: string | null
           qualification: string | null
+          qualifications: string[]
           rating: number
           specialisation: string | null
           sport: Database["public"]["Enums"]["sport"] | null
           status: Database["public"]["Enums"]["coach_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
+          achievements?: string[]
           assigned_school_id: string
+          bio?: string | null
           created_at?: string
           end_date?: string | null
           experience_years?: number | null
+          full_name?: string | null
+          headline?: string | null
           id?: string
           joining_date?: string | null
           name: string
           phone: string
+          photo_url?: string | null
           qualification?: string | null
+          qualifications?: string[]
           rating?: number
           specialisation?: string | null
           sport?: Database["public"]["Enums"]["sport"] | null
@@ -288,15 +307,21 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          achievements?: string[]
           assigned_school_id?: string
+          bio?: string | null
           created_at?: string
           end_date?: string | null
           experience_years?: number | null
+          full_name?: string | null
+          headline?: string | null
           id?: string
           joining_date?: string | null
           name?: string
           phone?: string
+          photo_url?: string | null
           qualification?: string | null
+          qualifications?: string[]
           rating?: number
           specialisation?: string | null
           sport?: Database["public"]["Enums"]["sport"] | null
@@ -321,6 +346,7 @@ export type Database = {
           total_weeks: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           current_week?: number
@@ -357,6 +383,7 @@ export type Database = {
           status: Database["public"]["Enums"]["equipment_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           condition?: Database["public"]["Enums"]["equipment_condition"]
           created_at?: string
@@ -416,6 +443,7 @@ export type Database = {
           updated_at: string
           weight_kg: number
         }
+        ComputedFields: never
         Insert: {
           age: number
           attendance_rate: number
@@ -508,6 +536,7 @@ export type Database = {
           updated_at: string
           week_in_block: number
         }
+        ComputedFields: never
         Insert: {
           activity?: string | null
           actual_date?: string | null
@@ -606,6 +635,7 @@ export type Database = {
           role: Database["public"]["Enums"]["role"]
           school_id: string | null
         }
+        ComputedFields: never
         Insert: {
           coach_id?: string | null
           created_at?: string
@@ -647,7 +677,7 @@ export type Database = {
           end_date: string | null
           event_date: string
           gender: string | null
-          house_points: Json
+          house_points: NonNullable<Json>
           id: string
           name: string
           notes: string | null
@@ -660,6 +690,7 @@ export type Database = {
           venue: string | null
           winner: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           classes?: string | null
@@ -667,7 +698,7 @@ export type Database = {
           end_date?: string | null
           event_date: string
           gender?: string | null
-          house_points?: Json
+          house_points?: NonNullable<Json>
           id?: string
           name: string
           notes?: string | null
@@ -687,7 +718,7 @@ export type Database = {
           end_date?: string | null
           event_date?: string
           gender?: string | null
-          house_points?: Json
+          house_points?: NonNullable<Json>
           id?: string
           name?: string
           notes?: string | null
@@ -720,6 +751,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address: string
           contact_person: string
@@ -752,6 +784,7 @@ export type Database = {
           status: Database["public"]["Enums"]["session_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           coach_id: string
@@ -791,6 +824,37 @@ export type Database = {
           },
         ]
       }
+      sheet_pull_state: {
+        Row: {
+          changed_at: string | null
+          id: number
+          pulled_at: string | null
+          result: Json | null
+          sheet_hash: string | null
+          snapshot: Json | null
+          started_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string | null
+          id?: number
+          pulled_at?: string | null
+          result?: Json | null
+          sheet_hash?: string | null
+          snapshot?: Json | null
+          started_at?: string | null
+        }
+        Update: {
+          changed_at?: string | null
+          id?: number
+          pulled_at?: string | null
+          result?: Json | null
+          sheet_hash?: string | null
+          snapshot?: Json | null
+          started_at?: string | null
+        }
+        Relationships: []
+      }
       students: {
         Row: {
           active: boolean
@@ -804,6 +868,7 @@ export type Database = {
           school_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           admission_no: string
@@ -859,6 +924,7 @@ export type Database = {
           updated_at: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           coach_id?: string | null
           created_at?: string
@@ -914,6 +980,7 @@ export type Database = {
           rescheduled_date: string | null
           school_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "classes_school_id_fkey"
@@ -926,15 +993,33 @@ export type Database = {
       }
     }
     Functions: {
-      current_coach_id: { Args: never; Returns: string }
+      current_coach_id: { Args: Record<PropertyKey, never>; Returns: string }
       current_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["role"]
       }
-      current_school_id: { Args: never; Returns: string }
+      current_school_id: { Args: Record<PropertyKey, never>; Returns: string }
       request_access: {
         Args: { p_email: string; p_full_name: string; p_school_name: string }
         Returns: undefined
+      }
+      sheet_pull_claim: {
+        Args: { gap_seconds: number }
+        Returns: {
+          changed_at: string | null
+          id: number
+          pulled_at: string | null
+          result: Json | null
+          sheet_hash: string | null
+          snapshot: Json | null
+          started_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "sheet_pull_state"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
     }
     Enums: {

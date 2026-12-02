@@ -111,6 +111,12 @@ const COACH_COLUMNS: Record<keyof CoachPatch, keyof Tables["coaches"]["Update"]>
   specialisation: "specialisation",
   joiningDate: "joining_date",
   endDate: "end_date",
+  fullName: "full_name",
+  headline: "headline",
+  bio: "bio",
+  qualifications: "qualifications",
+  achievements: "achievements",
+  photoUrl: "photo_url",
 };
 
 export type EventInput = Omit<SchoolEvent, "id" | "schoolId">;
@@ -414,6 +420,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setEvents(eventRows.map(mapEvent));
       setRequests(requestRows.map(mapRequest));
       setDataStatus("ready");
+      // Catch up with the session sheet now rather than at the next minute;
+      // what it changes arrives through the live updates below.
+      fetch("/api/sheet-pull", { method: "POST" }).catch(() => {});
     }
 
     load().catch((err) => {
@@ -589,6 +598,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         specialisation: null,
         joiningDate: null,
         endDate: null,
+        fullName: null,
+        headline: null,
+        bio: null,
+        qualifications: [],
+        achievements: [],
+        photoUrl: null,
         ...c,
         assignedSchoolId: school.id,
       };

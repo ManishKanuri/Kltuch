@@ -1,46 +1,41 @@
 "use client";
 
-// Coach Attendance (deck page 14), admin only: mark each coach Present, Late
-// or Absent per day, with the month's totals. Attendance stays inside KLUTCH.
+// Coach Attendance (deck page 14), admin only: each coach's day as the
+// session sheet's Coach Attendance tab marks it (P, HD, L, A, H), with the
+// month's totals. The team marks attendance in the sheet; the dashboard reads
+// it every minute (src/lib/sheet-pull.ts). Attendance stays inside KLUTCH.
 
 import { useMemo, useState } from "react";
-import { useStore, type AttendanceMark } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { WEEKDAYS, addDays, monthLabel, mondayOf, rangeLabel, shortDay, todayISO } from "@/lib/dates";
 import { PROGRAMME } from "@/lib/programme";
-import type { AttendanceStatus } from "@/lib/types";
+import { workedDay, workingDay, type AttendanceStatus } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import {
-  Avatar,
-  Card,
-  FilterBar,
-  FilterSelect,
-  IconButton,
-  Meter,
-  Note,
-  PageHeader,
-  PrimaryButton,
-  SecondaryButton,
-  StatTile,
-  Table,
-  Td,
-  Th,
-  THead,
-  TileRow,
-  Tr,
-} from "@/components/ui";
-import { ALL, exportXlsx } from "./shared";
+import { Avatar, Card, FilterBar, FilterSelect, IconButton, Meter, Note, PageHeader, SecondaryButton, StatTile, Table, Td, Th, THead, TileRow, Tr } from "@/components/ui";
+import { ALL, exportXlsx, takes } from "./shared";
 
-// Each tap moves to the next mark: not marked → present → late → absent → not marked.
-const NEXT: Record<string, AttendanceMark> = { none: "Present", Present: "Late", Late: "Absent", Absent: null };
-
-const MARK_STYLE: Record<AttendanceStatus, { cell: string; icon: "check" | "clock" | "x"; color: string }> = {
-  Present: { cell: "bg-[#E3F5E6]", icon: "check", color: "text-[#2E9B3B]" },
-  Late: { cell: "bg-[#FFF0DC]", icon: "clock", color: "text-[#E07B00]" },
-  Absent: { cell: "bg-[#FDE8E8]", icon: "x", color: "text-[#E02424]" },
+type MarkStyle = { cell: string; color: string; letter: string; icon?: "check" | "clock" | "x" | "calendar-x" | "sun" };
+const MARK_STYLE: Record<AttendanceStatus, MarkStyle> = {
+  Present: { cell: "bg-[#E3F5E6]", icon: "check", color: "text-[#2E9B3B]", letter: "P" },
+  Late: { cell: "bg-[#FFF0DC]", icon: "clock", color: "text-[#E07B00]", letter: "Late" },
+  "Half Day": { cell: "bg-[#FFF4D6]", color: "text-[#8A5A00]", letter: "HD" },
+  Leave: { cell: "bg-[#E8EEFB]", icon: "calendar-x", color: "text-[#3D5A99]", letter: "L" },
+  Absent: { cell: "bg-[#FDE8E8]", icon: "x", color: "text-[#E02424]", letter: "A" },
+  Holiday: { cell: "bg-[#F1EBFE]", icon: "sun", color: "text-[#6D3FD8]", letter: "H" },
 };
+const LABEL: Record<AttendanceStatus, string> = { Present: "Present", Late: "Late", "Half Day": "Half day", Leave: "Leave", Absent: "Absent", Holiday: "Holiday" };
+
+function Mark({ status, size = 22 }: { status: AttendanceStatus; size?: number }) {
+  const style = MARK_STYLE[status];
+  return style.icon ? (
+    <Icon name={style.icon} size={size} strokeWidth={2.6} className={style.color} />
+  ) : (
+    <span className={`text-[15px] font-black ${style.color}`}>{style.letter}</span>
+  );
+}
 
 export default function CoachAttendance() {
-  const { coaches, attendance, sessions, setAttendance, toast } = useStore();
+  const { coaches, attendance, sessions } = useStore();
   const today = todayISO();
   const months = useMemo(() => {
     const list: string[] = [];
@@ -58,21 +53,14 @@ export default function CoachAttendance() {
   const active = coaches.filter((c) => c.status === "Active" && (coachFilter === ALL || c.id === coachFilter));
   const markOf = (coachId: string, date: string) => attendance.find((a) => a.coachId === coachId && a.date === date);
 
-  const monthMarks = attendance.filter((a) => a.date.startsWith(month) && active.some((c) => c.id === a.coachId));
+  // Working marks: holidays aside, up to today (the sheet marks holidays ahead).
+  const monthMarks = attendance.filter((a) => a.date.startsWith(month) && a.date <= today && workingDay(a.status) && active.some((c) => c.id === a.coachId));
   const count = (st: AttendanceStatus) => monthMarks.filter((m) => m.status === st).length;
   const share = (n: number) => (monthMarks.length ? `(${((n / monthMarks.length) * 100).toFixed(1)}%)` : undefined);
-
-  async function cycle(coachId: string, date: string) {
-    if (date > today) return;
-    const current = markOf(coachId, date)?.status ?? "none";
-    await setAttendance(coachId, date, NEXT[current]);
-  }
-
-  async function everyonePresent() {
-    const unmarked = active.filter((c) => !markOf(c.id, today));
-    for (const c of unmarked) await setAttendance(c.id, today, "Present");
-    toast(unmarked.length ? `${unmarked.length} coach${unmarked.length === 1 ? "" : "es"} marked present for today` : "Everyone already has a mark for today");
-  }
+  const worked = monthMarks.filter((m) => workedDay(m.status)).length;
+  const halfDays = count("Half Day") + count("Late");
+  // The legend lists what's in use; Late only if the dashboard has late marks from before.
+  const legend = (Object.keys(MARK_STYLE) as AttendanceStatus[]).filter((st) => st !== "Late" || attendance.some((a) => a.status === "Late"));
 
   function exportMonth() {
     const dates = [...new Set(attendance.filter((a) => a.date.startsWith(month)).map((a) => a.date))].sort();
@@ -80,15 +68,13 @@ export default function CoachAttendance() {
       {
         sheet: monthLabel(month),
         rows: [
-          ["Coach", ...dates.map(shortDay), "Present", "Late", "Absent"],
+          ["Coach", ...dates.map(shortDay), "Present", "Late", "Half day", "Leave", "Absent", "Holiday"],
           ...active.map((c) => {
             const mine = attendance.filter((a) => a.coachId === c.id && a.date.startsWith(month));
             return [
               c.name,
               ...dates.map((d) => mine.find((m) => m.date === d)?.status ?? ""),
-              mine.filter((m) => m.status === "Present").length,
-              mine.filter((m) => m.status === "Late").length,
-              mine.filter((m) => m.status === "Absent").length,
+              ...(["Present", "Late", "Half Day", "Leave", "Absent", "Holiday"] as const).map((st) => mine.filter((m) => m.status === st).length),
             ];
           }),
         ],
@@ -101,20 +87,15 @@ export default function CoachAttendance() {
       <PageHeader
         icon="calendar"
         title="Coach Attendance"
-        sub="Track and manage daily coach attendance. Only KLUTCH admins see this page."
+        sub="Daily coach attendance from the session sheet. Only KLUTCH admins see this page."
         school
       />
 
       <FilterBar
         actions={
-          <>
-            <SecondaryButton icon="download" onClick={exportMonth}>
-              Export (Excel)
-            </SecondaryButton>
-            <PrimaryButton icon="check" onClick={everyonePresent}>
-              Everyone present today
-            </PrimaryButton>
-          </>
+          <SecondaryButton icon="download" onClick={exportMonth}>
+            Export (Excel)
+          </SecondaryButton>
         }
       >
         <FilterSelect label="Month" value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} />
@@ -128,8 +109,15 @@ export default function CoachAttendance() {
 
       <TileRow cols={4}>
         <StatTile label="Total coaches" value={active.length} icon="users" tone="blue" />
-        <StatTile label="Present (days)" value={count("Present")} extra={share(count("Present"))} icon="check-circle" tone="green" sub={monthLabel(month)} />
-        <StatTile label="Late" value={count("Late")} extra={share(count("Late"))} icon="clock" tone="orange" sub={monthLabel(month)} />
+        <StatTile
+          label="Days worked"
+          value={worked}
+          extra={share(worked)}
+          icon="check-circle"
+          tone="green"
+          sub={halfDays ? `${monthLabel(month)}, ${halfDays} half or late` : monthLabel(month)}
+        />
+        <StatTile label="On leave" value={count("Leave")} extra={share(count("Leave"))} icon="calendar-x" tone="orange" sub={monthLabel(month)} />
         <StatTile label="Absent" value={count("Absent")} extra={share(count("Absent"))} icon="cancel" tone="red" sub={monthLabel(month)} />
       </TileRow>
 
@@ -137,7 +125,9 @@ export default function CoachAttendance() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4 pt-5">
           <div>
             <h2 className="text-[1.375rem] font-extrabold text-content">Week of {rangeLabel(days[0], days[5])}</h2>
-            <p className="text-[13.5px] text-muted">Tap a day to mark it: present, then late, then absent, then clear. Days ahead can&rsquo;t be marked.</p>
+            <p className="text-[13.5px] text-muted">
+              Marked in the session sheet&rsquo;s Coach Attendance tab (P, HD, L, A or H). A change there shows here within a minute.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <IconButton icon="chevron-left" label="Previous week" onClick={() => setMonday(addDays(monday, -7))} />
@@ -156,25 +146,25 @@ export default function CoachAttendance() {
                   <span className="block text-[12.5px] font-medium text-white/80">{shortDay(d).split(" ").slice(1).join(" ")}</span>
                 </Th>
               ))}
-              <Th align="center">Present</Th>
-              <Th align="center">Late</Th>
+              <Th align="center">Worked</Th>
+              <Th align="center">Leave</Th>
               <Th align="center">Absent</Th>
               <Th>Attendance</Th>
             </THead>
             <tbody>
               {active.map((c, i) => {
-                const week = days.map((d) => markOf(c.id, d)?.status ?? null);
-                const present = week.filter((m) => m === "Present").length;
-                const late = week.filter((m) => m === "Late").length;
+                const week = days.filter((d) => d <= today).map((d) => markOf(c.id, d)?.status ?? null);
+                const marked = week.filter((m): m is AttendanceStatus => !!m && workingDay(m)).length;
+                const present = week.filter((m) => m && workedDay(m)).length;
+                const leave = week.filter((m) => m === "Leave").length;
                 const absent = week.filter((m) => m === "Absent").length;
-                const marked = present + late + absent;
                 const rate = marked ? (present / marked) * 100 : null;
                 return (
                   <Tr key={c.id}>
                     <Td className="text-muted">{i + 1}</Td>
                     <Td>
                       <span className="flex items-center gap-3">
-                        <Avatar name={c.name} size={36} index={i} />
+                        <Avatar name={c.name} size={36} index={i} photo={c.photoUrl} />
                         <span>
                           <span className="block text-[15.5px] font-extrabold">{c.name}</span>
                           <span className="text-[12.5px] text-muted">{c.sport ?? "No sport set"}</span>
@@ -184,25 +174,20 @@ export default function CoachAttendance() {
                     {days.map((d) => {
                       const mark = markOf(c.id, d)?.status;
                       const future = d > today;
-                      const hasSessions = sessions.some((s) => s.coachId === c.id && s.date === d);
+                      const hasSessions = sessions.some((s) => takes(s, c.id) && s.date === d && s.status !== "Holiday");
                       const style = mark ? MARK_STYLE[mark] : null;
                       return (
                         <Td key={d} align="center" className="px-1.5">
-                          <button
-                            onClick={() => cycle(c.id, d)}
-                            disabled={future}
-                            aria-label={`${c.name}, ${shortDay(d)}: ${mark ?? "not marked"}${future ? "" : ". Tap to change."}`}
-                            title={hasSessions ? "Has sessions this day" : "No sessions this day"}
-                            className={`mx-auto flex h-11 w-full min-w-[3.5rem] items-center justify-center rounded-xl transition-colors ${
-                              style ? style.cell : future ? "bg-elevated/50" : "border border-dashed border-line hover:border-klutch-blue"
-                            } disabled:cursor-not-allowed`}
+                          <span
+                            role="img"
+                            aria-label={`${c.name}, ${shortDay(d)}: ${mark ? LABEL[mark] : "not marked"}`}
+                            title={`${mark ? LABEL[mark] : "Not marked"}${hasSessions ? ", has sessions" : ""}`}
+                            className={`mx-auto flex h-11 w-full min-w-[3.5rem] items-center justify-center rounded-xl ${
+                              style ? style.cell : future ? "bg-elevated/50" : "border border-dashed border-line"
+                            }`}
                           >
-                            {style ? (
-                              <Icon name={style.icon} size={22} strokeWidth={2.6} className={style.color} />
-                            ) : (
-                              !future && hasSessions && <span className="h-1.5 w-1.5 rounded-full bg-faint" />
-                            )}
-                          </button>
+                            {mark ? <Mark status={mark} /> : !future && hasSessions && <span className="h-1.5 w-1.5 rounded-full bg-faint" />}
+                          </span>
                         </Td>
                       );
                     })}
@@ -210,7 +195,7 @@ export default function CoachAttendance() {
                       {present}
                     </Td>
                     <Td align="center" className="text-[16px] font-bold">
-                      {late}
+                      {leave}
                     </Td>
                     <Td align="center" className="text-[16px] font-bold">
                       {absent}
@@ -221,7 +206,7 @@ export default function CoachAttendance() {
                       ) : (
                         <>
                           <span className="text-[15px] font-extrabold">{rate.toFixed(1)}%</span>
-                          <Meter value={rate} color="bg-[#4CBB17]" label={`${rate.toFixed(1)}% present this week`} />
+                          <Meter value={rate} color="bg-[#4CBB17]" label={`${rate.toFixed(1)}% of marked days worked this week`} />
                         </>
                       )}
                     </Td>
@@ -232,9 +217,12 @@ export default function CoachAttendance() {
           </Table>
         </div>
         <div className="flex flex-wrap items-center gap-4 px-5 py-4 text-[14.5px] font-semibold text-content">
-          {(Object.keys(MARK_STYLE) as AttendanceStatus[]).map((st) => (
+          {legend.map((st) => (
             <span key={st} className="flex items-center gap-1.5">
-              <Icon name={MARK_STYLE[st].icon} size={18} strokeWidth={2.6} className={MARK_STYLE[st].color} /> {st}
+              <span className={`flex h-7 min-w-7 items-center justify-center rounded-lg px-1 ${MARK_STYLE[st].cell}`}>
+                <Mark status={st} size={16} />
+              </span>
+              {LABEL[st]}
             </span>
           ))}
           <span className="flex items-center gap-1.5 text-muted">
@@ -242,7 +230,7 @@ export default function CoachAttendance() {
           </span>
         </div>
       </Card>
-      <Note>The attendance figure counts on-time days only; late days show separately.</Note>
+      <Note>Attendance is the days worked (present or half day) out of the days marked, leaving out holidays.</Note>
     </div>
   );
 }

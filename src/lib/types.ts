@@ -11,11 +11,19 @@ export interface Coach {
   status: CoachStatus;
   // Decides which sessions the coach takes: each block, the classes playing it.
   sport: Sport | null;
-  qualification: string | null; // "B.P.Ed"
+  qualification: string | null; // the main one, "B.P.Ed"
   experienceYears: number | null;
-  specialisation: string | null;
+  specialisation: string | null; // core expertise, comma-separated
   joiningDate: string | null;
   endDate: string | null;
+  // Profile, shown to the school on Coaches. name stays the short name the
+  // session sheet uses ("Kanna"); fullName is "Tholla Kannarao".
+  fullName: string | null;
+  headline: string | null; // "Certified Basketball Coach | TBA State Referee"
+  bio: string | null;
+  qualifications: string[];
+  achievements: string[];
+  photoUrl: string | null; // "/coaches/kanna.jpg"
 }
 
 export interface School {
@@ -84,8 +92,14 @@ export interface Session {
   studentsPresent: number | null;
 }
 
-export type AttendanceStatus = "Present" | "Late" | "Absent";
-export const ATTENDANCE_STATUSES: AttendanceStatus[] = ["Present", "Late", "Absent"];
+// As the session sheet's Coach Attendance tab marks a day: P, HD, L, A, H.
+// Late comes from marks made in the dashboard before the sheet took over.
+export type AttendanceStatus = "Present" | "Late" | "Half Day" | "Leave" | "Absent" | "Holiday";
+export const ATTENDANCE_STATUSES: AttendanceStatus[] = ["Present", "Late", "Half Day", "Leave", "Absent", "Holiday"];
+/** Days the coach worked (a half day counts). */
+export const workedDay = (s: AttendanceStatus) => s === "Present" || s === "Late" || s === "Half Day";
+/** Days the coach was expected at school: everything but a holiday. */
+export const workingDay = (s: AttendanceStatus) => s !== "Holiday";
 
 export interface CoachAttendance {
   id: string;

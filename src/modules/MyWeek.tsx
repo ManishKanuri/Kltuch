@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { addDays, dayLabel, monthLabel, shortDay, todayISO } from "@/lib/dates";
 import { sectionOf, teachingWeek, weekStart } from "@/lib/programme";
-import type { Session } from "@/lib/types";
+import { workedDay, type Session } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { LessonLine, SessionDetails, SessionStatusPill, coachesLabel, periodLabel } from "@/components/session";
 import { Card, Note, PageHeader, Panel, SportPill, StatTile, TileRow } from "@/components/ui";
@@ -52,8 +52,8 @@ export default function MyWeek() {
         <StatTile label="Completed overall" value={mine.filter((s) => s.status === "Done").length} sub={`of ${mine.filter((s) => s.date <= today).length} due`} icon="check-circle" tone="purple" />
         <StatTile
           label={`Attendance, ${monthLabel(month).split(" ")[0]}`}
-          value={marks.filter((m) => m.status !== "Absent").length}
-          sub={`days present${marks.some((m) => m.status === "Late") ? `, ${marks.filter((m) => m.status === "Late").length} late` : ""}`}
+          value={marks.filter((m) => workedDay(m.status)).length}
+          sub={`days worked${marks.some((m) => m.status === "Leave") ? `, ${marks.filter((m) => m.status === "Leave").length} on leave` : ""}`}
           icon="attendance"
           tone="orange"
         />

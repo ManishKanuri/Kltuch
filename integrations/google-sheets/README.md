@@ -1,7 +1,14 @@
 # The session sheet and the dashboard, kept in step
 
-The KLUTCH session sheet in Google Sheets and the dashboard hold the same
-sessions, and either can be edited:
+**Since 2 December 2026 the dashboard reads the sheet by itself every minute**
+(`src/lib/sheet-pull.ts`): the Session Management tab and the team's Coach
+Attendance tab. So sheet -> dashboard works without this script, as long as the
+sheet stays shared as "anyone with the link can view". This script is what
+sends dashboard changes into the sheet, and it makes sheet edits arrive within
+seconds instead of a minute.
+
+With the script installed, the KLUTCH session sheet in Google Sheets and the
+dashboard hold the same sessions, and either can be edited:
 
 - **Change or add a row in the sheet's Session Management tab** and the
   dashboard follows within a few seconds.
@@ -39,11 +46,13 @@ Leave both alone.
   it syncs. The **Live Sync Status** tab lists every such row.
 
 The script also writes summary tabs whose names start with "Live": Weekly
-Summary, Class Summary, Coach Attendance, Coaches, and Tournaments & Events.
-It never touches your other tabs.
+Summary, Class Summary, Coaches, and Tournaments & Events. It never touches
+your other tabs, including Coach Attendance, which the dashboard only reads.
 
-The sheet holds KLUTCH's remarks and coach details, so share it with the KLUTCH
-team only. Don't give the school, or "anyone with the link", access.
+The sheet holds KLUTCH's remarks and coach details. The dashboard's minute-by-
+minute read needs "anyone with the link" set to **Viewer** (never Editor), so
+keep the link inside the KLUTCH team; the dashboard keeps the sheet's ID on
+the server and never shows it.
 
 ## How it works
 
