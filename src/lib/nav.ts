@@ -1,5 +1,5 @@
 import type { IconName } from "@/components/icons";
-import { OPEN_ACCESS } from "./access";
+import { ADMIN_SIGN_IN, OPEN_ACCESS } from "./access";
 import type { Role } from "./types";
 
 export type ModuleKey =
@@ -62,8 +62,8 @@ const ADMIN_NAV: NavGroup[] = [
     { key: "curriculum", label: "Curriculum", icon: "list" },
     { key: "tournaments", label: "Tournaments & Events", icon: "trophy" },
   ],
-  // Accounts only matter once sign-in is back on.
-  ...(OPEN_ACCESS ? [] : [[{ key: "team-access" as const, label: "User Management", icon: "users" as const }]]),
+  // Accounts matter once admins (or everyone) sign in.
+  ...(OPEN_ACCESS && !ADMIN_SIGN_IN ? [] : [[{ key: "team-access" as const, label: "User Management", icon: "users" as const }]]),
 ];
 
 // The school views its programme and its coaches' attendance (from 2 Dec

@@ -1,9 +1,10 @@
 "use client";
 
-// User Management (deck page 4), admin only, and only while sign-in is on.
-// Nobody gets in without an admin's approval: people ask on Request portal
-// access, an admin approves them here with a role, and approval emails them
-// an activation link. Admins can also add someone directly.
+// User Management (deck page 4), admin only, once admins (or everyone) sign
+// in (src/lib/access.ts). Nobody gets an account without an admin's approval:
+// people ask on Request portal access (when everyone signs in), an admin
+// approves them here with a role, and approval emails them an activation
+// link. Admins can also add someone directly, another admin included.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/store";

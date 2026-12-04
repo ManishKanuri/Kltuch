@@ -3,8 +3,39 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { OPEN_ACCESS, VIEW_KEY } from "@/lib/access";
 import { createClient } from "@/lib/supabase/client";
 import { AuthButton, AuthCard, AuthField, AuthFrame, AuthMessage } from "@/components/auth";
+
+// With admin sign-in (src/lib/access.ts) this is where KLUTCH admins sign in;
+// the school and coach views open without an account. With sign-in on for
+// everyone it is everyone's way in.
+
+/**
+ * With admin sign-in, only admin accounts sign in here: anyone else is signed
+ * out again. Returns an error to show, or null after opening the admin view.
+ */
+async function enterSignedIn(router: ReturnType<typeof useRouter>): Promise<string | null> {
+  if (OPEN_ACCESS) {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const { data: profile } = user ? await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle() : { data: null };
+    if (profile?.role !== "admin") {
+      await supabase.auth.signOut({ scope: "local" });
+      return "This account isn't a KLUTCH admin. The school and coach views open without signing in.";
+    }
+    try {
+      window.localStorage.setItem(VIEW_KEY, JSON.stringify({ role: "admin", coachId: null }));
+    } catch {
+      // Private windows can refuse storage; the start screen asks again.
+    }
+  }
+  router.replace("/");
+  router.refresh();
+  return null;
+}
 
 type Mode = "signin" | "set-password" | "forgot" | "forgot-sent";
 
@@ -73,8 +104,8 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
-    setLoading(false);
     if (error) {
+      setLoading(false);
       setError(
         error.code === "invalid_credentials"
           ? "That email and password don't match. Check them, or use Forgot password."
@@ -84,8 +115,9 @@ export default function LoginPage() {
       );
       return;
     }
-    router.replace("/");
-    router.refresh();
+    const refused = await enterSignedIn(router);
+    setLoading(false);
+    if (refused) setError(refused);
   }
 
   async function setNewPassword(event: React.FormEvent) {
@@ -95,13 +127,17 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     const { error } = await createClient().auth.updateUser({ password });
-    setLoading(false);
     if (error) {
+      setLoading(false);
       setError(error.code === "same_password" ? "Choose a password different from your old one." : error.message);
       return;
     }
-    router.replace("/");
-    router.refresh();
+    const refused = await enterSignedIn(router);
+    setLoading(false);
+    if (refused) {
+      setMode("signin");
+      setError(refused);
+    }
   }
 
   async function sendReset(event: React.FormEvent) {
@@ -127,7 +163,7 @@ export default function LoginPage() {
   return (
     <AuthFrame>
       {mode === "signin" && (
-        <AuthCard title="Login to Your Account">
+        <AuthCard title={OPEN_ACCESS ? "KLUTCH admin sign-in" : "Login to Your Account"}>
           <form onSubmit={signIn} className="space-y-4">
             {linkError && <AuthMessage tone="error">{linkError}</AuthMessage>}
             <AuthField icon="user" label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} />
@@ -140,12 +176,21 @@ export default function LoginPage() {
               </button>
             </div>
           </form>
-          <p className="mt-5 border-t border-line pt-4 text-center text-[15px] text-content">
-            New to the portal?{" "}
-            <Link href="/request-access" className="font-bold text-[#0050C8] underline underline-offset-2">
-              Request access
-            </Link>
-          </p>
+          {OPEN_ACCESS ? (
+            <p className="mt-5 border-t border-line pt-4 text-center text-[15px] text-content">
+              Not an admin?{" "}
+              <Link href="/" className="font-bold text-[#0050C8] underline underline-offset-2">
+                Open the school or coach view
+              </Link>
+            </p>
+          ) : (
+            <p className="mt-5 border-t border-line pt-4 text-center text-[15px] text-content">
+              New to the portal?{" "}
+              <Link href="/request-access" className="font-bold text-[#0050C8] underline underline-offset-2">
+                Request access
+              </Link>
+            </p>
+          )}
         </AuthCard>
       )}
 

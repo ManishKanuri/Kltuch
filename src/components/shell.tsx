@@ -217,7 +217,7 @@ function HeaderSwoosh() {
 
 // ---------------- Header ----------------
 function Header({ onMenu, onGo }: { onMenu: () => void; onGo: (m: ModuleKey) => void }) {
-  const { role, actualRole, setRole, setActive, openAccess, switchView, signOut, coachName, currentCoachId, sessions, requests } = useStore();
+  const { role, actualRole, setRole, setActive, openAccess, adminSignIn, userEmail, switchView, signOut, coachName, currentCoachId, sessions, requests } = useStore();
   const who = role === "admin" ? "ADMIN" : role === "school" ? PROGRAMME.shortName : coachName(currentCoachId);
   const today = todayISO();
   const pending = requests.filter((r) => r.status === "Pending").length;
@@ -240,6 +240,8 @@ function Header({ onMenu, onGo }: { onMenu: () => void; onGo: (m: ModuleKey) => 
         <AccountMenu
           who={who}
           openAccess={openAccess}
+          adminSignIn={adminSignIn}
+          signedInAs={adminSignIn ? userEmail : null}
           canPreview={!openAccess && actualRole === "admin"}
           role={role}
           onPreview={(r) => {
@@ -315,6 +317,8 @@ function Bell({ items, onGo }: { items: ReturnType<typeof attentionItems>; onGo:
 function AccountMenu({
   who,
   openAccess,
+  adminSignIn,
+  signedInAs,
   canPreview,
   role,
   onPreview,
@@ -323,6 +327,8 @@ function AccountMenu({
 }: {
   who: string;
   openAccess: boolean;
+  adminSignIn: boolean;
+  signedInAs: string | null;
   canPreview: boolean;
   role: Role;
   onPreview: (r: Role) => void;
@@ -373,21 +379,38 @@ function AccountMenu({
                 {role === r && <Icon name="check" size={16} className="text-accent" />}
               </button>
             ))}
-          {openAccess && (
+          {openAccess && signedInAs && (
+            <p className="mx-1 mb-1 truncate rounded-xl bg-elevated px-3 py-2 text-[12.5px] text-content" title={signedInAs}>
+              Signed in as <span className="font-semibold">{signedInAs}</span>
+            </p>
+          )}
+          {openAccess && !signedInAs && (
             <p className="mx-1 mb-1 rounded-xl bg-[#FFF0DC] px-3 py-2 text-[12.5px] leading-snug text-[#7A4100]">
-              Sign-in is off for the pilot. Anyone with the link can open any view.
+              {adminSignIn
+                ? "The school and coach views open with the link and only show data. The admin view needs the KLUTCH admin sign-in."
+                : "Sign-in is off for the pilot. Anyone with the link can open any view."}
             </p>
           )}
           {openAccess ? (
-            <button
-              onClick={() => {
-                setOpen(false);
-                onSwitch();
-              }}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[14px] font-semibold hover:bg-elevated"
-            >
-              <Icon name="refresh" size={16} /> Switch view
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  onSwitch();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[14px] font-semibold hover:bg-elevated"
+              >
+                <Icon name="refresh" size={16} /> Switch view
+              </button>
+              {signedInAs && (
+                <button
+                  onClick={onSignOut}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[14px] font-semibold hover:bg-elevated"
+                >
+                  <Icon name="log-out" size={16} /> Sign out
+                </button>
+              )}
+            </>
           ) : (
             <button
               onClick={onSignOut}
@@ -403,10 +426,11 @@ function AccountMenu({
 }
 
 // ---------------- Start screens ----------------
-// With sign-in off, each device picks who is using it (remembered until
-// "Switch view"). This is a convenience, not security: anyone can pick any view.
+// Each device picks who is using it (remembered until "Switch view"). The
+// school and coach views open for anyone with the link and only show data; the
+// admin view needs a signed-in KLUTCH admin (src/lib/access.ts).
 function ViewChooser() {
-  const { chooseView, coaches } = useStore();
+  const { chooseView, coaches, adminSignIn, userEmail } = useStore();
   const active = coaches.filter((c) => c.status === "Active");
   return (
     <StartFrame>
@@ -417,7 +441,13 @@ function ViewChooser() {
         <ChoiceButton
           icon="settings"
           title="KLUTCH admin"
-          body="See and change everything: sessions, coaches, attendance, tournaments."
+          body={
+            !adminSignIn
+              ? "See and change everything: sessions, coaches, attendance, tournaments."
+              : userEmail
+                ? `Signed in as ${userEmail}. See and change everything.`
+                : "Sign in to see and change everything: sessions, coaches, attendance, tournaments."
+          }
           onClick={() => chooseView("admin")}
         />
         <ChoiceButton
@@ -454,7 +484,9 @@ function ViewChooser() {
 
       <p className="mt-6 flex items-start gap-2 rounded-xl bg-[#FFF0DC] px-3 py-2.5 text-[13px] text-[#7A4100]">
         <Icon name="info" size={16} className="mt-px shrink-0" />
-        Sign-in is off for the pilot. Anyone with this link can open any view.
+        {adminSignIn
+          ? "The school and coach views open with this link and only show data. Only a signed-in KLUTCH admin can change anything."
+          : "Sign-in is off for the pilot. Anyone with this link can open any view."}
       </p>
     </StartFrame>
   );

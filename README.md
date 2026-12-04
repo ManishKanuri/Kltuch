@@ -21,8 +21,8 @@ Live: https://kltuch.vercel.app
     marks it: present, half day, leave, absent, holiday; weekly or monthly; an
     admin can mark a day, which goes straight into that cell of the sheet),
     Coach analytics, Onboarding.
-  - Curriculum, Tournaments & Events, and, once sign-in is on, User Management
-    (approving access).
+  - Curriculum, Tournaments & Events, and User Management (admin accounts,
+    and approving access once everyone signs in).
 - **School** views only: Dashboard (programme progress, the planned sport mix,
   week by week, skills practised, every section's season so far, sports each
   class played, missed sessions and why, this week and coming up), Session
@@ -57,9 +57,19 @@ send password resets, and deactivate or reactivate accounts. Public sign-up is
 off in Supabase, so every account comes through this approval; an account
 without an approved role sees nothing (the database enforces it too).
 
-**Sign-in is still off for the pilot** (`src/lib/access.ts`): each device picks a
-view on the start screen and anyone with the link can open any view, so the
-approval layer is built but not switched on yet.
+**Since 4 December 2026 only admins sign in** (`src/lib/access.ts`:
+`OPEN_ACCESS` and `ADMIN_SIGN_IN` are both true). The start screen still asks
+who is using the dashboard. The school and coach views open for anyone with
+the link and only show data. **KLUTCH admin** opens the admin sign-in
+(`/login`): an admin account goes straight to the admin view, any other account
+is refused. The database lets visitors read the programme's data and change
+nothing; only signed-in admins write
+(`supabase/migrations/20261204120000_admin_sign_in.sql`), plus the server's
+secret key for the session sheet. Admins sign out from the account menu (top
+right). More admins: User Management > Add a user with the admin role (they
+get an activation email, which needs the email sender below), or Supabase >
+Authentication > Users > Add user with a password, plus a `profiles` row with
+role `admin`. The approval layer for everyone is built but stays off.
 
 ### Before switching sign-in on: an email sender
 
@@ -78,9 +88,10 @@ emails: `set -a && source .env.local && set +a && npx tsx scripts/set-email-temp
 
 ### Switching sign-in on
 
-1. Check the admins have accounts (kanuri.m@northeastern.edu already does; add
-   the other founders from User Management once it's on, or invite them first).
-2. Set `OPEN_ACCESS` to `false` in `src/lib/access.ts` and deploy.
+1. Check the admins have accounts (two admin accounts exist, including
+   kanuri.m@northeastern.edu; add the other founders from User Management).
+2. Set `OPEN_ACCESS` to `false` in `src/lib/access.ts` (leave `ADMIN_SIGN_IN`
+   as it is) and deploy. The school and coaches then need accounts too.
 3. Copy `supabase/switch-on/drop_open_pilot_policies.sql` into
    `supabase/migrations` with a new timestamp and run `npx supabase db push`.
    From then on the database answers only signed-in, approved people.
