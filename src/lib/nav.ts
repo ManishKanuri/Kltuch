@@ -6,6 +6,7 @@ export type ModuleKey =
   | "dashboard"
   | "tracking"
   | "classes"
+  | "assessments"
   | "coach-info"
   | "tournaments"
   | "curriculum"
@@ -37,6 +38,7 @@ const ADMIN_NAV: NavGroup[] = [
       tabs: [
         { key: "dashboard", label: "Programme overview" },
         { key: "classes", label: "Class analytics" },
+        { key: "assessments", label: "Fitness assessment" },
       ],
     },
     {
@@ -66,11 +68,20 @@ const ADMIN_NAV: NavGroup[] = [
   ...(OPEN_ACCESS && !ADMIN_SIGN_IN ? [] : [[{ key: "team-access" as const, label: "User Management", icon: "users" as const }]]),
 ];
 
-// The school views its programme and its coaches' attendance (from 2 Dec
-// 2026); it never sees remarks or the curriculum (KLUTCH's working plan).
+// The school views its programme, its classes' fitness assessment (from 5 Dec
+// 2026) and its coaches' attendance (from 2 Dec 2026); it never sees remarks or
+// the curriculum (KLUTCH's working plan).
 const SCHOOL_NAV: NavGroup[] = [
   [
-    { key: "dashboard", label: "Dashboard", icon: "home" },
+    {
+      key: "dashboard",
+      label: "Dashboard",
+      icon: "home",
+      tabs: [
+        { key: "dashboard", label: "Programme overview" },
+        { key: "assessments", label: "Fitness assessment" },
+      ],
+    },
     { key: "tracking", label: "Session Tracking", icon: "grid" },
     { key: "tournaments", label: "Tournaments & Events", icon: "trophy" },
     {

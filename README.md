@@ -13,7 +13,7 @@ Live: https://kltuch.vercel.app
 
 - **Admin** (KLUTCH) sees and changes everything. The menu has the deck's five
   entries, with the admin's other pages as tabs inside them:
-  - Dashboard: Programme overview, Class analytics.
+  - Dashboard: Programme overview, Class analytics, Fitness assessment.
   - Session Tracking: Session tracking, Session management (record sessions,
     both coaches, the drill or activity, students taking part, extra sessions,
     school-closed days).
@@ -24,8 +24,9 @@ Live: https://kltuch.vercel.app
   - Curriculum, Tournaments & Events, and User Management (admin accounts,
     and approving access once everyone signs in).
 - **School** views only: Dashboard (programme progress, the planned sport mix,
-  week by week, skills practised, every section's season so far, sports each
-  class played, missed sessions and why, this week and coming up), Session
+  the fitness assessment, week by week, skills practised, every section's
+  season so far, sports each class played, missed sessions and why, this week
+  and coming up; and the Fitness assessment page, from 5 December 2026), Session
   Tracking, Tournaments & Events, Coaches (photo, full name, headline, about,
   qualifications, achievements, expertise, sport, classes, phone) and coach
   Attendance, weekly or monthly (from 2 December 2026). It never sees KLUTCH's
@@ -38,6 +39,20 @@ Live: https://kltuch.vercel.app
   each stays). Admins still see them, lighter.
 - **Coach** views only: My Week, Session Tracking, Curriculum, Tournaments &
   Events. Admins record sessions and attendance.
+- **Fitness assessment** (5 December 2026; `src/modules/Assessments.tsx`,
+  `src/lib/assessment-model.ts`): the sheet's Assessments(600m) tab, one
+  average time per class section. Class-wise statistics (sections timed,
+  students, average weighted by students, median, quickest, slowest, range),
+  and a model that runs in the browser on the latest data: k-means groups the
+  sections into quicker, middle and slower; a weighted regression measures the
+  change per class year and how much class year explains; a robust z-score
+  finds standouts; a correlation checks the times against PET sessions
+  completed. Its findings are written out in words on the Programme overview
+  and the Fitness assessment page. Class averages only, never a student's time.
+- **Houses** show in their colours with their names: Aryabhatta red, Insat
+  green, Rohini blue, Bhaskara yellow (`HousePill` in `src/components/ui.tsx`).
+  Tournaments & Events ranks them by places from the sheet's Tournament
+  Backend tab (and points from events added in the dashboard).
 
 ## Access needs an admin's approval
 
@@ -144,7 +159,10 @@ every chart also has a legend and a table view.
   `/api/sheet-pull`, and so does the dashboard whenever it opens. It downloads
   the Session Management and Coach Attendance tabs and applies only what
   changed in the sheet since the last read, so an edit made in the dashboard
-  stays until that row changes in the sheet. Rows it can't load (an unknown
+  stays until that row changes in the sheet. It also copies the Assessments
+  tabs (any tab whose name starts "Assessment") into `class_assessments` and
+  the Tournament Backend tab into `house_results` (`src/lib/sheet-tabs.ts`);
+  those are entered only in the sheet, so the tables simply match it. Rows it can't load (an unknown
   coach, a sport it doesn't have) are listed in Session Management > Session
   Sheet, with the reason. It never removes more than about one session in
   ten at once.
@@ -202,9 +220,10 @@ src/
                 api/sheet-pull
   components/   shell (sidebar, header, start screens), auth (sign-in frame),
                 charts, session dialogs, sheet sync status, shared UI, icons
-  lib/          programme plan and coach rule, analytics, report rows, store
-                (data + saves), sheet rows and import, attention items, types, dates
-  modules/      Dashboard, MyWeek, SessionTracking, ClassAnalytics, CoachesInfo,
+  lib/          programme plan and coach rule, analytics, assessment model, report
+                rows, store (data + saves), sheet rows, import, pull and other tabs,
+                attention items, types, dates
+  modules/      Dashboard, MyWeek, SessionTracking, ClassAnalytics, Assessments, CoachesInfo,
                 Tournaments, Curriculum, SessionManagement, CoachAttendance,
                 CoachAnalytics, CoachOnboarding, UserManagement
 public/brand/   logo, swooshes and athlete art from the design deck

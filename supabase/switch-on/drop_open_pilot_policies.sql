@@ -29,3 +29,6 @@ drop policy if exists "open pilot reads events" on public.school_events;
 drop policy if exists "open pilot adds events" on public.school_events;
 drop policy if exists "open pilot edits events" on public.school_events;
 drop policy if exists "open pilot removes events" on public.school_events;
+
+drop policy if exists "open pilot reads class assessments" on public.class_assessments;
+drop policy if exists "open pilot reads house results" on public.house_results;

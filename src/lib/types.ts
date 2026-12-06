@@ -131,6 +131,38 @@ export interface SchoolEvent {
   notes: string | null;
 }
 
+// One class section's result in a fitness assessment, from the session sheet's
+// Assessments tabs (class averages only, never a student's own time).
+export interface ClassAssessment {
+  id: string;
+  assessment: string; // "600m Walk/Run"
+  grade: number; // 9
+  section: string; // "A"
+  label: string; // "9A"
+  completed: boolean; // a time was recorded
+  avgSeconds: number | null; // the section's average time; 02:46 is 166
+  students: number | null; // students timed (valid records)
+  remarks: string | null; // how the timings were read, from the sheet
+}
+
+// An inter-house contest from the sheet's Tournament Backend tab. No winner yet
+// means it hasn't been played.
+export interface HouseResult {
+  id: string;
+  sport: string; // any sport: Kabaddi, Handball …
+  category: string; // Juniors, Seniors
+  division: string;
+  date: string | null;
+  winner: string | null;
+  runnerUp: string | null;
+  third: string | null;
+  fourth: string | null;
+  winnerScore: string | null;
+  runnerUpScore: string | null;
+  remarks: string | null;
+  sheetRow: number | null;
+}
+
 // ---------- Access ----------
 // Who can sign in. Access is granted only by an admin approving a request
 // (or adding someone directly); see src/app/api/invite-user.

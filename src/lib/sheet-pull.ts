@@ -2,13 +2,16 @@
 // with the secret key).
 //
 // Every minute (a database schedule, supabase/migrations/20261202120000…) and
-// whenever someone opens the dashboard, /api/sheet-pull downloads two tabs of
-// the Google Sheet as CSV:
+// whenever someone opens the dashboard, /api/sheet-pull downloads these tabs
+// of the Google Sheet as CSV:
 //   - Session Management: one row per session (src/lib/sheet.ts);
-//   - Coach Attendance: a coach per row, a day per column, marked P, A, L, HD or H.
-// It compares them with what the sheet said at the last pull and applies only
-// what changed in the sheet, so an edit made in the dashboard stays until
-// someone changes that row in the sheet. The first pull loads everything.
+//   - Coach Attendance: a coach per row, a day per column, marked P, A, L, HD or H;
+//   - Assessments(600m) and Tournament Backend (src/lib/sheet-tabs.ts).
+// For sessions and attendance it compares the sheet with what it said at the
+// last pull and applies only what changed in the sheet, so an edit made in the
+// dashboard stays until someone changes that row in the sheet. The first pull
+// loads everything. Assessments and house results are entered only in the
+// sheet, so those tables are made to match it.
 //
 // The sheet has to stay viewable by anyone with the link (Viewer is enough).
 // Its ID is SHEET_ID, a server-only setting that never reaches browsers.
@@ -18,6 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { PROGRAMME } from "./programme";
 import { SHEET_HEADERS, SHEET_TAB, groupFrom, isIsoDate } from "./sheet";
 import { importSheet, type IncomingRow } from "./sheet-import";
+import { ASSESSMENT_TAB_PREFIX, TOURNAMENT_TAB, readAssessments, readHouseResults, syncAssessments, syncHouseResults } from "./sheet-tabs";
 import { workedDay, type AttendanceStatus } from "./types";
 import type { Database, Json } from "./supabase/database.types";
 
@@ -39,6 +43,8 @@ export interface PullResult {
   changed: boolean;
   sessions: { updated: number; created: number; deleted: number };
   attendance: { set: number; cleared: number };
+  /** Rows changed in class_assessments and house_results (absent before 5 Dec 2026). */
+  tabs?: { assessments: number; houseResults: number };
   /** Rows that couldn't be loaded; they load once they're fixed in the sheet. */
   problems: PullProblem[];
   /** One-off notices from the last day, such as removals held back. */
@@ -84,22 +90,24 @@ async function download(url: string, kind: "page" | "csv"): Promise<string> {
   return response.text();
 }
 
-/** Each tab's name and gid, read from the sheet's public page. */
-async function tabIds(id: string): Promise<Map<string, string>> {
+type Tabs = Map<string, { name: string; gid: string }>;
+
+/** Each tab's name and gid, read from the sheet's public page; keyed by the name in lower case. */
+async function tabIds(id: string): Promise<Tabs> {
   const html = await download(`${sheetUrl(id)}/htmlview`, "page");
-  const tabs = new Map<string, string>();
+  const tabs: Tabs = new Map();
   for (const m of html.matchAll(/\{name: "((?:[^"\\]|\\.)*)", pageUrl: "[^"]*?gid(?:=|\\x3d)(\d+)/g)) {
-    const name = m[1].replace(/\\x([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, "$1");
-    tabs.set(name.trim().toLowerCase(), m[2]);
+    const name = m[1].replace(/\\x([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, "$1").trim();
+    tabs.set(name.toLowerCase(), { name, gid: m[2] });
   }
   if (!tabs.size) throw new PullError(NOT_SHARED);
   return tabs;
 }
 
-async function readTab(id: string, tabs: Map<string, string>, name: string): Promise<string[][] | null> {
-  const gid = tabs.get(name.toLowerCase());
-  if (gid === undefined) return null;
-  return parseCsv(await download(`${sheetUrl(id)}/export?format=csv&gid=${gid}`, "csv"));
+async function readTab(id: string, tabs: Tabs, name: string): Promise<string[][] | null> {
+  const tab = tabs.get(name.toLowerCase());
+  if (tab === undefined) return null;
+  return parseCsv(await download(`${sheetUrl(id)}/export?format=csv&gid=${tab.gid}`, "csv"));
 }
 
 /** RFC 4180 CSV: quoted fields may hold commas, quotes ("") and line breaks. */
@@ -331,16 +339,26 @@ export async function pullSheet(db: Db, sheetId: string, options: { dryRun?: boo
 
   try {
     const tabs = await tabIds(sheetId);
-    const [sessionCsv, attendanceCsv] = await Promise.all([readTab(sheetId, tabs, SHEET_TAB), readTab(sheetId, tabs, ATTENDANCE_TAB)]);
+    const assessmentTabs = [...tabs.values()].filter((t) => t.name.toLowerCase().startsWith(ASSESSMENT_TAB_PREFIX)).map((t) => t.name);
+    const [sessionCsv, attendanceCsv, tournamentCsv, ...assessmentCsvs] = await Promise.all([
+      readTab(sheetId, tabs, SHEET_TAB),
+      readTab(sheetId, tabs, ATTENDANCE_TAB),
+      readTab(sheetId, tabs, TOURNAMENT_TAB),
+      ...assessmentTabs.map((name) => readTab(sheetId, tabs, name)),
+    ]);
     if (!sessionCsv) throw new PullError(`The session sheet has no tab called "${SHEET_TAB}".`);
+    const extra: ExtraTabs = {
+      tournament: tournamentCsv,
+      assessments: assessmentTabs.map((name, i) => ({ name, rows: assessmentCsvs[i] ?? [] })),
+    };
 
-    const newHash = createHash("sha256").update(JSON.stringify([sessionCsv, attendanceCsv])).digest("hex");
+    const newHash = createHash("sha256").update(JSON.stringify([sessionCsv, attendanceCsv, extra])).digest("hex");
     const retry = snapshot ? Object.values(snapshot.sessions).includes("!") : true;
     if (snapshot && newHash === hash && !retry && !options.dryRun) {
       // Nothing changed in the sheet: keep the last result's rows to fix.
       result = { ...result, problems: previous?.problems ?? [], warnings: recentWarnings };
     } else {
-      const applied = await apply(db, snapshot, sessionCsv, attendanceCsv, result, options.dryRun === true);
+      const applied = await apply(db, snapshot, sessionCsv, attendanceCsv, extra, result, options.dryRun === true);
       snapshot = applied;
       hash = newHash;
       result.warnings = [...result.warnings, ...recentWarnings.filter((w) => !result.warnings.some((x) => x.message === w.message))];
@@ -374,10 +392,23 @@ export async function pullSheet(db: Db, sheetId: string, options: { dryRun?: boo
   return result;
 }
 
+interface ExtraTabs {
+  tournament: string[][] | null;
+  assessments: { name: string; rows: string[][] }[];
+}
+
 /** Applies the sheet's changes since the last pull; returns the new snapshot. */
-async function apply(db: Db, snapshot: Snapshot | null, sessionCsv: string[][], attendanceCsv: string[][] | null, result: PullResult, dryRun: boolean): Promise<Snapshot> {
+async function apply(
+  db: Db,
+  snapshot: Snapshot | null,
+  sessionCsv: string[][],
+  attendanceCsv: string[][] | null,
+  extra: ExtraTabs,
+  result: PullResult,
+  dryRun: boolean
+): Promise<Snapshot> {
   const first = !snapshot;
-  const { data: school, error: schoolError } = await db.from("schools").select("id").eq("name", PROGRAMME.schoolName).single();
+  const { data: school, error: schoolError } = await db.from("schools").select("id, houses").eq("name", PROGRAMME.schoolName).single();
   if (schoolError || !school) throw new Error("The programme's school isn't in the database.");
   const [{ data: coachRows, error: coachError }, sessions] = await Promise.all([
     db.from("coaches").select("id, name, full_name").eq("assigned_school_id", school.id),
@@ -473,7 +504,18 @@ async function apply(db: Db, snapshot: Snapshot | null, sessionCsv: string[][], 
     nextAttendance = Object.fromEntries(marks);
   }
 
-  result.changed = result.sessions.updated + result.sessions.created + result.sessions.deleted + result.attendance.set + result.attendance.cleared > 0;
+  // ----- Assessments and house results: the tables match the sheet -----
+  // A missing tab leaves its table as it was, in case the tab is only being renamed.
+  const assessments = extra.assessments.length
+    ? await syncAssessments(db, school.id, extra.assessments.flatMap((t) => readAssessments(t.rows, t.name, result.problems)), dryRun)
+    : 0;
+  const houseResults = extra.tournament
+    ? await syncHouseResults(db, school.id, readHouseResults(extra.tournament, school.houses ?? [], sheetDate, result.problems), dryRun)
+    : 0;
+  result.tabs = { assessments, houseResults };
+
+  result.changed =
+    result.sessions.updated + result.sessions.created + result.sessions.deleted + result.attendance.set + result.attendance.cleared + assessments + houseResults > 0;
   return { version: 1, sessions: nextSessions, attendance: nextAttendance };
 }
 

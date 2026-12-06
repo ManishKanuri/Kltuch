@@ -9,8 +9,10 @@ import {
 import type {
   AccessRequest,
   AttendanceStatus,
+  ClassAssessment,
   Coach,
   CoachAttendance,
+  HouseResult,
   Role,
   School,
   SchoolEvent,
@@ -23,7 +25,17 @@ import { PERIODS, PROGRAMME, blockOf, gradeOf, sessionCode, teachingWeek, weekIn
 import type { ModuleKey } from "./nav";
 import { createClient } from "./supabase/client";
 import type { Database } from "./supabase/database.types";
-import { mapCoach, mapCoachAttendance, mapEvent, mapRequest, mapSchool, mapSession, mapSlot } from "./supabase/mappers";
+import {
+  mapAssessment,
+  mapCoach,
+  mapCoachAttendance,
+  mapEvent,
+  mapHouseResult,
+  mapRequest,
+  mapSchool,
+  mapSession,
+  mapSlot,
+} from "./supabase/mappers";
 
 // ---- lightweight id generator for optimistic-update temp IDs ----
 // (overwritten by the real UUID once each insert's response comes back)
@@ -204,6 +216,9 @@ interface StoreShape {
   sessions: Session[];
   attendance: CoachAttendance[];
   events: SchoolEvent[];
+  // From the session sheet only: class sections' assessment averages, and inter-house results.
+  assessments: ClassAssessment[];
+  houseResults: HouseResult[];
   // Requests for access; only admins can read them (empty for everyone else).
   requests: AccessRequest[];
   status: StartupStatus;
@@ -328,6 +343,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [attendance, setAttendance] = useState<CoachAttendance[]>([]);
   const [events, setEvents] = useState<SchoolEvent[]>([]);
+  const [assessments, setAssessments] = useState<ClassAssessment[]>([]);
+  const [houseResults, setHouseResults] = useState<HouseResult[]>([]);
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [profileStatus, setProfileStatus] = useState<StartupStatus>(OPEN_ACCESS ? "ready" : "loading");
   const [dataStatus, setDataStatus] = useState<StartupStatus>("loading");
@@ -459,12 +476,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       schoolIdRef.current = programmeSchool.id;
       const sid = programmeSchool.id;
 
-      const [coachRows, slotRows, sessionRows, attendanceRows, eventRows, requestRows] = await Promise.all([
+      const [coachRows, slotRows, sessionRows, attendanceRows, eventRows, assessmentRows, resultRows, requestRows] = await Promise.all([
         selectAllPages((a, b) => supabase.from("coaches").select("*").eq("assigned_school_id", sid).order("id").range(a, b)),
         selectAllPages((a, b) => supabase.from("timetable_slots").select("*").eq("school_id", sid).order("id").range(a, b)),
         selectAllPages((a, b) => supabase.from("pet_sessions").select("*").eq("school_id", sid).order("id").range(a, b)),
         selectAllPages((a, b) => supabase.from("coach_attendance").select("*").order("id").range(a, b)),
         selectAllPages((a, b) => supabase.from("school_events").select("*").eq("school_id", sid).order("id").range(a, b)),
+        selectAllPages((a, b) => supabase.from("class_assessments").select("*").eq("school_id", sid).order("id").range(a, b)),
+        selectAllPages((a, b) => supabase.from("house_results").select("*").eq("school_id", sid).order("id").range(a, b)),
         // Row-level security returns these to admins only.
         selectAllPages((a, b) => supabase.from("access_requests").select("*").order("created_at", { ascending: false }).range(a, b)),
       ]);
@@ -477,6 +496,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setSessions(sessionRows.map(mapSession));
       setAttendance(attendanceRows.map(mapCoachAttendance).filter((a) => ids.has(a.coachId)));
       setEvents(eventRows.map(mapEvent));
+      setAssessments(assessmentRows.map(mapAssessment));
+      setHouseResults(resultRows.map(mapHouseResult));
       setRequests(requestRows.map(mapRequest));
       setDataStatus("ready");
       // Catch up with the session sheet now rather than at the next minute;
@@ -531,6 +552,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         merge(setAttendance, mapCoachAttendance, (row) => coachIdsRef.current.has(row.coach_id))
       )
       .on<Tables["school_events"]["Row"]>("postgres_changes", table("school_events"), merge(setEvents, mapEvent, inSchool))
+      .on<Tables["class_assessments"]["Row"]>("postgres_changes", table("class_assessments"), merge(setAssessments, mapAssessment, inSchool))
+      .on<Tables["house_results"]["Row"]>("postgres_changes", table("house_results"), merge(setHouseResults, mapHouseResult, inSchool))
       .on<Tables["access_requests"]["Row"]>("postgres_changes", table("access_requests"), merge(setRequests, mapRequest, () => true))
       .subscribe((s) => setLive(s === "SUBSCRIBED"));
 
@@ -910,6 +933,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sessions: shownSessions,
       attendance,
       events,
+      assessments,
+      houseResults,
       requests,
       status,
       live,
@@ -947,6 +972,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       shownSessions,
       attendance,
       events,
+      assessments,
+      houseResults,
       requests,
       status,
       live,

@@ -4,9 +4,11 @@
 import type {
   AccessRequest,
   AttendanceStatus,
+  ClassAssessment,
   Coach,
   CoachAttendance,
   EventCategory,
+  HouseResult,
   School,
   SchoolEvent,
   Session,
@@ -23,6 +25,8 @@ type SlotRow = Tables["timetable_slots"]["Row"];
 type SessionRow = Tables["pet_sessions"]["Row"];
 type EventRow = Tables["school_events"]["Row"];
 type RequestRow = Tables["access_requests"]["Row"];
+type AssessmentRow = Tables["class_assessments"]["Row"];
+type HouseResultRow = Tables["house_results"]["Row"];
 
 // Postgres returns "14:10:00"; the app works in "14:10".
 const hhmm = (time: string) => time.slice(0, 5);
@@ -133,6 +137,38 @@ export function mapEvent(row: EventRow): SchoolEvent {
     result: row.result,
     housePoints: (row.house_points ?? {}) as Record<string, number>,
     notes: row.notes,
+  };
+}
+
+export function mapAssessment(row: AssessmentRow): ClassAssessment {
+  return {
+    id: row.id,
+    assessment: row.assessment,
+    grade: row.grade,
+    section: row.section,
+    label: `${row.grade}${row.section}`,
+    completed: row.status === "Completed" && row.avg_seconds !== null,
+    avgSeconds: row.avg_seconds === null ? null : Number(row.avg_seconds),
+    students: row.students_assessed,
+    remarks: row.remarks,
+  };
+}
+
+export function mapHouseResult(row: HouseResultRow): HouseResult {
+  return {
+    id: row.id,
+    sport: row.sport,
+    category: row.category,
+    division: row.division,
+    date: row.event_date,
+    winner: row.winner,
+    runnerUp: row.runner_up,
+    third: row.third_place,
+    fourth: row.fourth_place,
+    winnerScore: row.winner_score,
+    runnerUpScore: row.runner_up_score,
+    remarks: row.remarks,
+    sheetRow: row.sheet_row,
   };
 }
 

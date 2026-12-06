@@ -13,6 +13,8 @@ import { SPORTS, workedDay, workingDay, type Sport } from "@/lib/types";
 import { GroupedBars, HBars, PAIR_HEX } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { Avatar, Card, FilterBar, FilterSelect, HeroTile, LinkButton, Meter, PageHeader, Panel, Pill, SchoolLogo, SportPill, TileRow } from "@/components/ui";
+import { mmss } from "@/lib/assessment-model";
+import { ClassTable, InsightGrid, useAssessment } from "./Assessments";
 import { SeasonRegister, SkillsPractised, SportMix, SportsByClass, WeekByWeek } from "./Insights";
 import { ALL, applyFilter, programmeWhere, takes, teamInOrder, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
 
@@ -95,6 +97,8 @@ export default function Dashboard() {
         </Panel>
       </div>
 
+      <FitnessAssessment cls={filter.cls} onOpen={() => setActive("assessments")} />
+
       <div className="grid gap-6 xl:grid-cols-[7fr_5fr]">
         <Panel title="Week by Week" sub="Every teaching week's PET sessions, by what happened.">
           <WeekByWeek weeks={weeks} />
@@ -148,6 +152,48 @@ export default function Dashboard() {
         </Panel>
       </div>
     </div>
+  );
+}
+
+// The 600m assessment class by class, and the model's top findings (the full
+// page is Fitness assessment). Follows the Class filter; the findings are
+// always about every section timed.
+function FitnessAssessment({ cls, onOpen }: { cls: string; onOpen: () => void }) {
+  const a = useAssessment();
+  if (!a) return null;
+  const grade = Number(/^Class (\d+)$/.exec(cls)?.[1] ?? 0) || null;
+  const classes = grade ? a.classes.filter((c) => c.grade === grade) : a.classes;
+  const facts: [string, string][] = [
+    ["Sections timed", `${a.sections.length} of ${a.totalSections}`],
+    ["Students timed", String(a.students)],
+    ["School average", a.average === null ? "—" : mmss(a.average)],
+  ];
+  return (
+    <Panel
+      title={`Fitness Assessment: ${a.assessment}`}
+      sub="Each class's average time from the session sheet's Assessments tab (lower is better), and what the model finds in it."
+      right={<LinkButton onClick={onOpen}>Full assessment</LinkButton>}
+    >
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div className="min-w-0">
+          <dl className="mb-4 grid grid-cols-3 gap-3">
+            {facts.map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-line px-3 py-2.5">
+                <dt className="text-[12.5px] font-semibold text-muted">{label}</dt>
+                <dd className="text-[1.375rem] font-black leading-tight tabular-nums text-content">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {classes.length ? <ClassTable classes={classes} compact /> : <p className="text-[14px] text-muted">{cls} isn&rsquo;t in the assessment.</p>}
+        </div>
+        <div className="min-w-0">
+          <h3 className="mb-2.5 flex items-center gap-2 text-[15px] font-extrabold text-content">
+            <Icon name="sparkle" size={17} className="text-klutch-orange" /> What the model finds
+          </h3>
+          <InsightGrid insights={a.insights.slice(0, 3)} columns={1} />
+        </div>
+      </div>
+    </Panel>
   );
 }
 

@@ -142,6 +142,60 @@ export type Database = {
           },
         ]
       }
+      class_assessments: {
+        Row: {
+          assessment: string
+          avg_seconds: number | null
+          created_at: string
+          grade: number
+          id: string
+          remarks: string | null
+          school_id: string
+          section: string
+          sheet_row: number | null
+          status: string
+          students_assessed: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assessment: string
+          avg_seconds?: number | null
+          created_at?: string
+          grade: number
+          id?: string
+          remarks?: string | null
+          school_id: string
+          section: string
+          sheet_row?: number | null
+          status: string
+          students_assessed?: number | null
+          updated_at?: string
+        }
+        Update: {
+          assessment?: string
+          avg_seconds?: number | null
+          created_at?: string
+          grade?: number
+          id?: string
+          remarks?: string | null
+          school_id?: string
+          section?: string
+          sheet_row?: number | null
+          status?: string
+          students_assessed?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_assessments_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_schedule: {
         Row: {
           class_id: string
@@ -502,6 +556,72 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "fitness_assessments_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      house_results: {
+        Row: {
+          category: string
+          created_at: string
+          division: string
+          event_date: string | null
+          fourth_place: string | null
+          id: string
+          remarks: string | null
+          runner_up: string | null
+          runner_up_score: string | null
+          school_id: string
+          sheet_row: number | null
+          sport: string
+          third_place: string | null
+          updated_at: string
+          winner: string | null
+          winner_score: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          division?: string
+          event_date?: string | null
+          fourth_place?: string | null
+          id?: string
+          remarks?: string | null
+          runner_up?: string | null
+          runner_up_score?: string | null
+          school_id: string
+          sheet_row?: number | null
+          sport: string
+          third_place?: string | null
+          updated_at?: string
+          winner?: string | null
+          winner_score?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          division?: string
+          event_date?: string | null
+          fourth_place?: string | null
+          id?: string
+          remarks?: string | null
+          runner_up?: string | null
+          runner_up_score?: string | null
+          school_id?: string
+          sheet_row?: number | null
+          sport?: string
+          third_place?: string | null
+          updated_at?: string
+          winner?: string | null
+          winner_score?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "house_results_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"

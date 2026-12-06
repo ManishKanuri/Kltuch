@@ -15,6 +15,7 @@ import Dashboard from "@/modules/Dashboard";
 import MyWeek from "@/modules/MyWeek";
 import SessionTracking from "@/modules/SessionTracking";
 import ClassAnalytics from "@/modules/ClassAnalytics";
+import Assessments from "@/modules/Assessments";
 import CoachesInfo from "@/modules/CoachesInfo";
 import Tournaments from "@/modules/Tournaments";
 import Curriculum from "@/modules/Curriculum";
@@ -32,6 +33,8 @@ function ModuleView({ m, role }: { m: ModuleKey; role: Role }) {
       return <SessionTracking />;
     case "classes":
       return <ClassAnalytics />;
+    case "assessments":
+      return <Assessments />;
     case "coach-info":
       return <CoachesInfo />;
     case "tournaments":

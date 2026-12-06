@@ -308,6 +308,33 @@ export function StatusPill({ value, label }: { value: string; label?: string }) 
   return <Pill tone={STATUS_TONE[value] ?? "grey"}>{label ?? value}</Pill>;
 }
 
+// JGS's house colours, as the school gave them (5 Dec 2026). Aryabhatta's red
+// and Insat's green look alike to red-green colour-blind readers, so a house is
+// always shown with its name, never by its colour alone.
+const HOUSE_STYLE: Record<string, { hex: string; pill: string }> = {
+  aryabhatta: { hex: "#E02424", pill: "bg-[#FDE8E8] text-[#9B1C1C]" },
+  insat: { hex: "#2E9B3B", pill: "bg-[#E3F5E6] text-[#16733A]" },
+  rohini: { hex: "#1D6CF0", pill: "bg-[#E3EEFF] text-[#0050C8]" },
+  bhaskara: { hex: "#F5C400", pill: "bg-[#FFF6CC] text-[#7A5A00]" },
+};
+const houseStyle = (house: string) => HOUSE_STYLE[house.trim().toLowerCase()] ?? { hex: "#94A3B8", pill: "bg-[#EEF1F6] text-[#475573]" };
+export const houseHex = (house: string) => houseStyle(house).hex;
+
+/** A house's name on its colour, with a dot of the full colour. */
+export function HousePill({ house, size = "md" }: { house: string; size?: "md" | "lg" }) {
+  const st = houseStyle(house);
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-bold ${st.pill} ${
+        size === "lg" ? "px-3.5 py-1 text-[14.5px]" : "px-3 py-[3px] text-[13px]"
+      }`}
+    >
+      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: st.hex }} />
+      {house}
+    </span>
+  );
+}
+
 export const SPORT_PILL: Record<Sport, PillTone> = { Basketball: "peach", Volleyball: "blue", Badminton: "berry" };
 
 export function SportPill({ sport }: { sport: Sport | null }) {

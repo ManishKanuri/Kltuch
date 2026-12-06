@@ -66,6 +66,8 @@ export function SheetSyncPanel() {
         result.sessions.created && plural(result.sessions.created, "session") + " added",
         result.sessions.deleted && plural(result.sessions.deleted, "session") + " removed",
         result.attendance.set + result.attendance.cleared && plural(result.attendance.set + result.attendance.cleared, "attendance mark"),
+        result.tabs?.assessments && plural(result.tabs.assessments, "assessment row"),
+        result.tabs?.houseResults && plural(result.tabs.houseResults, "house result"),
       ]
         .filter(Boolean)
         .join(", ")
@@ -121,7 +123,8 @@ export function SheetSyncPanel() {
       ))}
 
       <p className="mt-4 text-[14px] leading-relaxed text-content">
-        Add sessions, record what happened and mark coach attendance in the KLUTCH session sheet; the dashboard reads it every minute.
+        Add sessions, record what happened, mark coach attendance, and enter assessment times and inter-house results in the KLUTCH
+        session sheet; the dashboard reads it every minute.
         A change made here stays until that row changes in the sheet, and reaches the sheet itself once the sheet&rsquo;s sync script is
         installed.
       </p>
