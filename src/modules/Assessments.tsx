@@ -24,6 +24,7 @@ import {
 import { Icon, type IconName } from "@/components/icons";
 import { Legend } from "@/components/charts";
 import { Card, Empty, FilterBar, FilterSelect, Note, PageHeader, Panel, Pill, StatTile, Table, Td, Th, THead, TileRow, Tr } from "@/components/ui";
+import { ClassAverageChart, ClassSectionCharts, VsSchoolChart } from "./AssessmentCharts";
 import { ALL } from "./shared";
 
 const GROUPS: GroupKey[] = ["quicker", "middle", "slower"];
@@ -113,6 +114,22 @@ export default function Assessments() {
         />
         <StatTile label="Quickest section" value={quickest?.label ?? "—"} sub={quickest ? `${mmss(quickest.seconds)} average` : "No times yet"} icon="medal" tone="purple" />
       </TileRow>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Panel title="Average Time by Class" sub={`Each class's average ${a.assessment} time, weighted by the students timed. A shorter bar is quicker.`}>
+          <ClassAverageChart classes={a.classes} schoolAverage={a.average} selected={grade} />
+        </Panel>
+        <Panel title="Each Class Against the School" sub="How many seconds quicker or slower each class's average is than the school average.">
+          <VsSchoolChart classes={a.classes} schoolAverage={a.average} selected={grade} />
+        </Panel>
+      </div>
+
+      <Panel
+        title="Section Times, Class by Class"
+        sub="Every section's average time, coloured by its fitness group. The dashed line is the class average; an empty slot is a section not timed yet."
+      >
+        <ClassSectionCharts classes={classes} />
+      </Panel>
 
       <Panel title="Class-wise Statistics" sub="Averages are weighted by the students timed in each section. Lower is better.">
         <ClassTable classes={classes} />

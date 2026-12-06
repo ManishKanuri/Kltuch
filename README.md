@@ -40,8 +40,10 @@ Live: https://kltuch.vercel.app
 - **Coach** views only: My Week, Session Tracking, Curriculum, Tournaments &
   Events. Admins record sessions and attendance.
 - **Fitness assessment** (5 December 2026; `src/modules/Assessments.tsx`,
-  `src/lib/assessment-model.ts`): the sheet's Assessments(600m) tab, one
-  average time per class section. Class-wise statistics (sections timed,
+  `src/lib/assessment-model.ts`, charts in `src/modules/AssessmentCharts.tsx`):
+  the sheet's Assessments(600m) tab, one average time per class section.
+  Charts of each class's average time (against the school average) and one
+  chart per class of its sections' times on a shared scale. Class-wise statistics (sections timed,
   students, average weighted by students, median, quickest, slowest, range),
   and a model that runs in the browser on the latest data: k-means groups the
   sections into quicker, middle and slower; a weighted regression measures the
