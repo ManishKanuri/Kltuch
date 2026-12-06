@@ -14,6 +14,7 @@ import { GroupedBars, HBars, PAIR_HEX } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { Avatar, Card, FilterBar, FilterSelect, HeroTile, LinkButton, Meter, PageHeader, Panel, Pill, SchoolLogo, SportPill, TileRow } from "@/components/ui";
 import { mmss } from "@/lib/assessment-model";
+import { ClassAverageChart, VsSchoolChart } from "./AssessmentCharts";
 import { ClassTable, InsightGrid, useAssessment } from "./Assessments";
 import { SeasonRegister, SkillsPractised, SportMix, SportsByClass, WeekByWeek } from "./Insights";
 import { ALL, applyFilter, programmeWhere, takes, teamInOrder, useFilterOptions, useProgrammeNumbers, useSessionFilter } from "./shared";
@@ -155,9 +156,11 @@ export default function Dashboard() {
   );
 }
 
-// The 600m assessment class by class, and the model's top findings (the full
-// page is Fitness assessment). Follows the Class filter; the findings are
-// always about every section timed.
+// The 600m assessment class by class: the charts first (each class's average,
+// and each class against the school), then the class table and the model's top
+// findings. The full page is Fitness assessment. The Class filter highlights a
+// class in the charts and narrows the table; the findings are always about
+// every section timed.
 function FitnessAssessment({ cls, onOpen }: { cls: string; onOpen: () => void }) {
   const a = useAssessment();
   if (!a) return null;
@@ -175,6 +178,16 @@ function FitnessAssessment({ cls, onOpen }: { cls: string; onOpen: () => void })
       right={<LinkButton onClick={onOpen}>Full assessment</LinkButton>}
     >
       <div className="grid gap-6 xl:grid-cols-2">
+        <div className="min-w-0 rounded-xl border border-line p-4">
+          <h3 className="mb-1 text-[15px] font-extrabold text-content">Average time by class</h3>
+          <ClassAverageChart classes={a.classes} schoolAverage={a.average} selected={grade} />
+        </div>
+        <div className="min-w-0 rounded-xl border border-line p-4">
+          <h3 className="mb-1 text-[15px] font-extrabold text-content">Each class against the school</h3>
+          <VsSchoolChart classes={a.classes} schoolAverage={a.average} selected={grade} />
+        </div>
+      </div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <div className="min-w-0">
           <dl className="mb-4 grid grid-cols-3 gap-3">
             {facts.map(([label, value]) => (
