@@ -189,14 +189,11 @@ function ReadLink({ label, onClick, light = false }: { label: string; onClick: (
 
 function CoverCard({ story, onRead }: { story: Story; onRead: () => void }) {
   return (
-    <article className="grid min-w-0 overflow-hidden rounded-2xl bg-klutch-navy text-white shadow-card md:grid-cols-[1fr_1.05fr] xl:grid-cols-1 2xl:grid-cols-[1fr_1.05fr]">
-      <Picture story={story} className="min-h-[14rem] md:min-h-[21rem] xl:aspect-[16/7] xl:min-h-0 2xl:aspect-auto 2xl:min-h-[21rem]" />
-      <div className="relative z-10 flex flex-col justify-center px-6 py-7 sm:px-8 md:pl-6 xl:pl-8 2xl:pl-6">
-        {/* The orange slash between the picture and the story, as in the newsletter's design. */}
-        <span aria-hidden className="absolute inset-y-0 -left-9 hidden w-12 -skew-x-[9deg] bg-klutch-navy md:block xl:hidden 2xl:block">
-          <span className="absolute inset-y-0 left-0 w-1.5 bg-klutch-orange" />
-        </span>
-        <div className="relative">
+    // The photograph runs across the top: it is a landscape one, and a side-by-side box would cut off the student or the coach.
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-klutch-navy text-white shadow-card">
+      <Picture story={story} className="aspect-[16/10] border-b-[5px] border-klutch-orange sm:aspect-[2/1] md:aspect-[16/7]" />
+      <div className="flex flex-1 flex-col justify-center px-6 py-7 sm:px-8">
+        <div>
           <Tag>{story.kicker}</Tag>
           <h2 className="mt-3.5 text-balance font-serif text-[2rem] font-bold leading-[1.06] tracking-[-0.01em] sm:text-[2.5rem]">{story.title}</h2>
           <span aria-hidden className="mt-4 block h-1 w-14 rounded-full bg-klutch-lime" />
@@ -403,15 +400,16 @@ function Founders() {
 
 // ---------------- Pictures ----------------
 
-/** More of the story's photographs, after the text. Tall tiles, since they were taken on phones held upright. */
+/** More of the story's photographs, after the text: tall tiles, and two columns for a landscape one. */
 function Gallery({ photos }: { photos: Photo[] }) {
+  // Beside tall tiles a landscape one takes the row's height; on its own it keeps 16:9.
+  const mixed = photos.some((p) => !p.wide);
   return (
-    <div className="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
-      {photos.map((p, i) => (
-        // On phones the third photo takes a full row, wide, rather than sitting alone.
+    <div className="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+      {photos.map((p) => (
         <div
           key={p.src}
-          className={`relative overflow-hidden rounded-xl bg-elevated sm:aspect-[3/4] ${i === 2 && photos.length === 3 ? "col-span-2 aspect-[16/9] sm:col-span-1" : "aspect-[3/4]"}`}
+          className={`relative overflow-hidden rounded-xl bg-elevated ${p.wide ? `col-span-2 aspect-[16/9] ${mixed ? "sm:aspect-auto" : ""}` : "aspect-[3/4]"}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- KLUTCH's own photographs, any size */}
           <img src={p.src} alt={p.alt} loading="lazy" style={{ objectPosition: p.position }} className="absolute inset-0 h-full w-full object-cover" />

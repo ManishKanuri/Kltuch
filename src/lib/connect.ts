@@ -25,6 +25,8 @@ export interface Photo {
   alt: string;
   /** CSS object-position, e.g. "50% 52%"; centred when left out. */
   position?: string;
+  /** A landscape photo: in a gallery it takes two columns. */
+  wide?: boolean;
 }
 
 export interface Story {
@@ -80,15 +82,14 @@ export const CONNECT = {
         "The six-month programme is a foundation for meaningful participation, skill development and future sporting pathways.",
       ],
       gallery: [
-        { src: "/connect/pet-game.jpg", alt: "Students in their house T-shirts play a game on the JGS court while a KLUTCH coach watches from the centre circle", position: "50% 54%" },
-        { src: "/connect/pet-cone-drill.jpg", alt: "A KLUTCH coach runs alongside students in their house T-shirts past a line of cones", position: "50% 55%" },
-        { src: "/connect/layup-run-up.jpg", alt: "A KLUTCH coach takes off for a layup on the JGS basketball court", position: "40% 52%" },
+        { src: "/connect/pet-game.jpg", alt: "Students in their house colours play basketball on the JGS court while a KLUTCH coach watches from the centre circle", wide: true },
+        { src: "/connect/klutch-game.jpg", alt: "A KLUTCH coach in the team jacket watches students play basketball", wide: true },
       ],
     },
     photo: {
       src: "/connect/pet-drill.jpg",
-      alt: "A KLUTCH coach directs a cone dribbling drill on the JGS basketball court as students wait their turn",
-      position: "50% 52%",
+      alt: "A KLUTCH coach directs a student dribbling through cones on the JGS basketball court as the others wait their turn",
+      position: "50% 72%",
     },
     art: "pet",
   } satisfies Story,
@@ -140,7 +141,7 @@ export const CONNECT = {
       title: "Visible Skill Progress. Enthusiastic Student Feedback.",
       summary:
         "Structured drills and technical coaching are helping students improve their basketball skills. Successful layups were observed within the first week, alongside encouraging student feedback.",
-      photo: { src: "/connect/layup.jpg", alt: "A KLUTCH coach rises to lay the ball up on the JGS basketball court", position: "50% 34%" },
+      photo: { src: "/connect/layup.jpg", alt: "A KLUTCH coach rises to lay the ball up on the JGS basketball court as students line up to watch", position: "50% 30%" },
       art: "academy",
     },
   ] satisfies Story[],
