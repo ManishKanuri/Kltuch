@@ -91,7 +91,7 @@ export const CONNECT = {
     photo: {
       src: "/connect/pet-drill.jpg",
       alt: "A KLUTCH coach directs a student dribbling through cones on the JGS basketball court as the others wait their turn",
-      position: "50% 72%",
+      position: "50% 76%",
     },
     art: "pet",
   } satisfies Story,

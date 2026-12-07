@@ -116,34 +116,37 @@ export default function Connect() {
 // ---------------- The nameplate ----------------
 
 function Masthead() {
+  // Kept slim so the cover story's headline shows on first load, laptops and phones alike.
   return (
-    <header className="rounded-2xl border border-line/80 bg-surface px-5 py-5 shadow-card sm:px-7">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div>
-          <h1 className="font-serif text-[2.25rem] font-extrabold italic leading-[0.95] tracking-[-0.03em] sm:text-[3.25rem] 2xl:text-[3.5rem]">
+    <header className="rounded-2xl border border-line/80 bg-surface px-4 py-3 shadow-card sm:px-6 sm:py-3.5">
+      {/* Below laptop width: the title on its own line, then the tagline with the month beside it. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-5">
+        <div className="basis-full xl:basis-auto">
+          <h1 className="w-fit font-serif text-[1.875rem] font-extrabold italic leading-none tracking-[-0.03em] sm:text-[2.375rem]">
             <span className="text-klutch-navy">KLUTCH</span> <span className="text-klutch-orange">Connect</span>
+            <span aria-hidden className="mt-1.5 block h-[2px] w-full rounded-full bg-gradient-to-r from-klutch-orange via-klutch-orange/70 to-transparent" />
           </h1>
-          <span aria-hidden className="mt-2.5 block h-[3px] w-full rounded-full bg-gradient-to-r from-klutch-orange via-klutch-orange/70 to-transparent" />
         </div>
-        <span aria-hidden className="hidden h-14 w-px bg-line md:block" />
-        <p className="font-serif text-[13px] font-semibold uppercase leading-[1.75] tracking-[0.2em] text-klutch-navy-2 2xl:tracking-[0.28em]">
+        <span aria-hidden className="hidden h-10 w-px bg-line xl:block" />
+        <p className="font-serif text-[12px] font-semibold uppercase leading-[1.5] tracking-[0.1em] text-klutch-navy-2 sm:tracking-[0.18em]">
           The sports newsletter
           <span className="block text-muted">{CONNECT.edition}</span>
         </p>
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#C9DBF7] bg-[#F1F6FF] px-4 py-2 text-[16px] font-extrabold text-klutch-navy sm:ml-auto">
-          <Icon name="calendar" size={18} strokeWidth={2} />
+        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#C9DBF7] bg-[#F1F6FF] px-3 py-1 text-[14px] font-extrabold text-klutch-navy sm:px-3.5 sm:py-1.5 sm:text-[15px]">
+          <Icon name="calendar" size={16} strokeWidth={2} className="hidden sm:block" />
           <time dateTime={CONNECT.month}>{CONNECT.shortMonth}</time>
         </span>
       </div>
 
-      <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 2xl:flex-row 2xl:items-center 2xl:gap-6">
-        <span className="inline-flex w-fit shrink-0 -skew-x-[14deg] bg-klutch-navy-2 px-4 py-1.5">
-          <span className="skew-x-[14deg] whitespace-nowrap font-serif text-[13.5px] font-bold uppercase tracking-[0.14em] text-white">In this edition</span>
+      <div className="mt-2.5 flex items-center gap-4 border-t border-line pt-2.5">
+        <span className="hidden w-fit shrink-0 -skew-x-[14deg] bg-klutch-navy-2 px-3 py-1 2xl:inline-flex">
+          <span className="skew-x-[14deg] whitespace-nowrap font-serif text-[12px] font-bold uppercase tracking-[0.14em] text-white">In this edition</span>
         </span>
-        <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-0">
+        {/* Always one line: swiped sideways on phones and tablets, and it fits from laptop width up. */}
+        <ul aria-label="In this edition" className="-mx-4 flex min-w-0 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 xl:mx-0 xl:flex-wrap xl:gap-y-1.5 xl:overflow-visible xl:px-0">
           {CONNECT.highlights.map((h, i) => (
-            <li key={h.text} className={`flex items-center gap-2.5 text-[15px] font-semibold text-content sm:px-5 ${i ? "sm:border-l sm:border-line" : "sm:pl-0"}`}>
-              <Icon name={h.icon} size={20} strokeWidth={1.9} className="shrink-0 text-[#E07800]" />
+            <li key={h.text} className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-[14px] font-semibold text-content ${i ? "border-l border-line" : "pl-0"}`}>
+              <Icon name={h.icon} size={18} strokeWidth={1.9} className="shrink-0 text-[#E07800]" />
               {h.text}
             </li>
           ))}
@@ -191,11 +194,12 @@ function CoverCard({ story, onRead }: { story: Story; onRead: () => void }) {
   return (
     // The photograph runs across the top: it is a landscape one, and a side-by-side box would cut off the student or the coach.
     <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-klutch-navy text-white shadow-card">
-      <Picture story={story} className="aspect-[16/10] border-b-[5px] border-klutch-orange sm:aspect-[2/1] md:aspect-[16/7]" />
-      <div className="flex flex-1 flex-col justify-center px-6 py-7 sm:px-8">
+      {/* Capped to a share of the screen, so the headline is in view without scrolling. */}
+      <Picture story={story} className="aspect-[16/9] max-h-[32vh] min-h-[9rem] border-b-[5px] border-klutch-orange sm:aspect-[2/1] md:aspect-[16/7]" />
+      <div className="flex flex-1 flex-col px-6 py-6 sm:px-8">
         <div>
           <Tag>{story.kicker}</Tag>
-          <h2 className="mt-3.5 text-balance font-serif text-[2rem] font-bold leading-[1.06] tracking-[-0.01em] sm:text-[2.5rem]">{story.title}</h2>
+          <h2 className="mt-3.5 text-balance font-serif text-[2rem] font-bold leading-[1.06] tracking-[-0.01em] sm:text-[2.5rem] xl:text-[2.25rem] 2xl:text-[2.5rem]">{story.title}</h2>
           <span aria-hidden className="mt-4 block h-1 w-14 rounded-full bg-klutch-lime" />
           <p className="mt-4 max-w-[34rem] font-serif text-[1.125rem] leading-[1.5] text-white/90">{story.summary}</p>
           <ReadLink label="Read story" onClick={onRead} light />
