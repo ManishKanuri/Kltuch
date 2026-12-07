@@ -110,7 +110,7 @@ export const CONNECT = {
       ],
       closing: "National expertise. Grassroots impact. A shared vision for sporting excellence.",
     },
-    photo: null,
+    photo: { src: "/connect/advisor.jpg", alt: "Anandhi Duraiswamy with members of the Indian team, in Team India blazers", position: "50% 24%" },
     art: "advisor",
   } satisfies Story,
   /** The honour, set on the advisor's card. */

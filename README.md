@@ -52,10 +52,12 @@ Live: https://kltuch.vercel.app
   `public/connect/` and are set per story (`position` keeps the people in frame
   when a box crops the photo; `wide` marks a landscape one); an article can add a
   `gallery`, and `portraits` shows several side by side. The cover story, the
-  basketball academy and the founders (three portraits cut from KLUTCH's
-  collage, not matched to names) have KLUTCH's photographs, and the cover
-  article shows two more; the other stories show brand artwork until theirs
-  arrive.
+  advisor (with members of the Indian team), the basketball academy and the
+  founders (three portraits cut from KLUTCH's collage, not matched to names)
+  have KLUTCH's photographs, and the cover article shows two more; the other
+  stories show brand artwork until theirs arrive. The masthead is kept slim so
+  the cover headline shows without scrolling, down to 1280×600 laptops and
+  360-wide phones.
   The serif is Newsreader.
 - **Fitness assessment** (5 December 2026; `src/modules/Assessments.tsx`,
   `src/lib/assessment-model.ts`, charts in `src/modules/AssessmentCharts.tsx`):
