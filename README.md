@@ -49,8 +49,11 @@ Live: https://kltuch.vercel.app
   admins see an edition, marked as a draft, until the copy's checklist
   (approved photographs and quotes, the advisor's appointment, the founders'
   credentials, the assessment status, the athletics date) is confirmed. Photographs go in
-  `public/connect/` and are set per story; until then each story shows brand
-  artwork. The serif is Newsreader.
+  `public/connect/` and are set per story (`position` keeps the people in frame
+  when a box crops the photo); an article can add a `gallery`. The cover story
+  and the basketball academy have KLUTCH's photographs, and the cover article
+  shows three more; the other stories show brand artwork until theirs arrive.
+  The serif is Newsreader.
 - **Fitness assessment** (5 December 2026; `src/modules/Assessments.tsx`,
   `src/lib/assessment-model.ts`, charts in `src/modules/AssessmentCharts.tsx`):
   the sheet's Assessments(600m) tab, one average time per class section.

@@ -11,13 +11,21 @@
 // No invented testimonials or unverified figures. Until `published` is true,
 // only the admin view shows the edition, marked as a draft.
 //
-// Photographs: put each in public/connect/ and set its `photo`. A story without
-// one shows the brand artwork drawn for it.
+// Photographs: put each in public/connect/ and set its `photo` (`position` keeps
+// the people in frame when a box crops it). A story without one shows the brand
+// artwork drawn for it.
 
 import type { IconName } from "@/components/icons";
 import type { ModuleKey } from "./nav";
 
 export type StoryArt = "pet" | "advisor" | "track" | "houses" | "academy" | "founders" | "team" | "signage" | "stage" | "voice";
+
+export interface Photo {
+  src: string;
+  alt: string;
+  /** CSS object-position, e.g. "50% 52%"; centred when left out. */
+  position?: string;
+}
 
 export interface Story {
   id: string;
@@ -26,10 +34,10 @@ export interface Story {
   title: string;
   summary: string;
   /** A full article, opened with "Read story". */
-  article?: { paragraphs: string[]; closing?: string };
+  article?: { paragraphs: string[]; closing?: string; gallery?: Photo[] };
   /** Or a link to one of the dashboard's pages. */
   link?: { page: ModuleKey; label: string };
-  photo: { src: string; alt: string } | null;
+  photo: Photo | null;
   art: StoryArt;
   icon?: IconName;
 }
@@ -71,8 +79,17 @@ export const CONNECT = {
         "As former JGS students, the founders are committed to reinforcing the school’s values of discipline, communication and respect while working alongside management to build a stronger sporting ecosystem.",
         "The six-month programme is a foundation for meaningful participation, skill development and future sporting pathways.",
       ],
+      gallery: [
+        { src: "/connect/pet-game.jpg", alt: "Students in their house T-shirts play a game on the JGS court while a KLUTCH coach watches from the centre circle", position: "50% 54%" },
+        { src: "/connect/pet-cone-drill.jpg", alt: "A KLUTCH coach runs alongside students in their house T-shirts past a line of cones", position: "50% 55%" },
+        { src: "/connect/layup-run-up.jpg", alt: "A KLUTCH coach takes off for a layup on the JGS basketball court", position: "40% 52%" },
+      ],
     },
-    photo: null,
+    photo: {
+      src: "/connect/pet-drill.jpg",
+      alt: "A KLUTCH coach directs a cone dribbling drill on the JGS basketball court as students wait their turn",
+      position: "50% 52%",
+    },
     art: "pet",
   } satisfies Story,
 
@@ -123,7 +140,7 @@ export const CONNECT = {
       title: "Visible Skill Progress. Enthusiastic Student Feedback.",
       summary:
         "Structured drills and technical coaching are helping students improve their basketball skills. Successful layups were observed within the first week, alongside encouraging student feedback.",
-      photo: null,
+      photo: { src: "/connect/layup.jpg", alt: "A KLUTCH coach rises to lay the ball up on the JGS basketball court", position: "50% 34%" },
       art: "academy",
     },
   ] satisfies Story[],

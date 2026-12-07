@@ -11,7 +11,7 @@
 
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
-import { ARTICLES, CONNECT, type Story, type StoryArt } from "@/lib/connect";
+import { ARTICLES, CONNECT, type Photo, type Story, type StoryArt } from "@/lib/connect";
 import { canOpen, type ModuleKey } from "@/lib/nav";
 import { monthLabel, todayISO } from "@/lib/dates";
 import { assessmentNames } from "@/lib/assessment-model";
@@ -357,6 +357,7 @@ function Article({ story, onBack }: { story: Story; onBack: () => void }) {
           <div className="mt-7 max-w-[64ch] space-y-5 font-serif text-[1.1875rem] leading-[1.72] text-content">
             {story.article?.paragraphs.map((p) => <p key={p.slice(0, 32)}>{p}</p>)}
           </div>
+          {story.article?.gallery && <Gallery photos={story.article.gallery} />}
           {story.article?.closing && (
             <p className="mt-8 max-w-[60ch] border-l-4 border-klutch-orange pl-5 font-serif text-[1.4375rem] font-bold italic leading-snug text-klutch-navy">
               {story.article.closing}
@@ -402,13 +403,37 @@ function Founders() {
 
 // ---------------- Pictures ----------------
 
+/** More of the story's photographs, after the text. Tall tiles, since they were taken on phones held upright. */
+function Gallery({ photos }: { photos: Photo[] }) {
+  return (
+    <div className="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+      {photos.map((p, i) => (
+        // On phones the third photo takes a full row, wide, rather than sitting alone.
+        <div
+          key={p.src}
+          className={`relative overflow-hidden rounded-xl bg-elevated sm:aspect-[3/4] ${i === 2 && photos.length === 3 ? "col-span-2 aspect-[16/9] sm:col-span-1" : "aspect-[3/4]"}`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- KLUTCH's own photographs, any size */}
+          <img src={p.src} alt={p.alt} loading="lazy" style={{ objectPosition: p.position }} className="absolute inset-0 h-full w-full object-cover" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The story's approved photograph, or the artwork drawn for it until there is one. */
 function Picture({ story, className = "" }: { story: Story; className?: string }) {
   return (
     <div className={`relative min-w-0 overflow-hidden bg-elevated ${className}`}>
       {story.photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- KLUTCH's own photographs, any size
-        <img src={story.photo.src} alt={story.photo.alt} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={story.photo.src}
+          alt={story.photo.alt}
+          loading="lazy"
+          style={{ objectPosition: story.photo.position }}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       ) : (
         <Art kind={story.art} />
       )}
