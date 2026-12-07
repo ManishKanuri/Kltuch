@@ -45,8 +45,8 @@ export interface Quote {
 }
 
 export const CONNECT = {
-  /** false: only the admin view shows this edition, as a draft. */
-  published: false,
+  /** false: only the admin view shows this edition, as a draft. Published to the school on 7 December 2026. */
+  published: true,
   edition: "JGS edition",
   month: "2026-12",
   shortMonth: "Dec 2026",

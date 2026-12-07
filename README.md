@@ -23,7 +23,7 @@ Live: https://kltuch.vercel.app
     Coach analytics, Onboarding.
   - Curriculum, Tournaments & Events, and User Management (admin accounts,
     and approving access once everyone signs in).
-- **School** views only: KLUTCH Connect (once published), Dashboard (programme progress, the planned sport mix,
+- **School** views only: KLUTCH Connect (its first page), Dashboard (programme progress, the planned sport mix,
   the fitness assessment, week by week, skills practised, every section's
   season so far, sports each class played, missed sessions and why, this week
   and coming up; and the Fitness assessment page, from 5 December 2026), Session
@@ -37,18 +37,18 @@ Live: https://kltuch.vercel.app
 - **Inactive coaches** (Coach Management > Onboarding) disappear from the
   school and coach views, including the sessions they took (the other coach on
   each stays). Admins still see them, lighter.
-- **Coach** views only: KLUTCH Connect (once published), My Week, Session
+- **Coach** views only: KLUTCH Connect, My Week, Session
   Tracking, Curriculum, Tournaments & Events. Admins record sessions and attendance.
 - **KLUTCH Connect** (December 2026; `src/modules/Connect.tsx`, copy in
   `src/lib/connect.ts`): the school's sports newsletter, above the Dashboard in
-  the menu and the school's first page once published. Ten stories: the cover,
+  the menu and the school's first page (published 7 December 2026). Ten stories: the cover,
   the advisor and the founders open as full articles; the tournaments and team
   stories link to their pages; the rest are information only. Live from the
   dashboard: how many class sections the fitness assessment has reached, the
-  coaches' photos, and the next event's date. Until `published` is true only
-  admins see it, marked as a draft: the copy's checklist (approved photographs
-  and quotes, the advisor's appointment, the founders' credentials, the
-  assessment status, the athletics date) comes first. Photographs go in
+  coaches' photos, and the next event's date. With `published` false, only
+  admins see an edition, marked as a draft, until the copy's checklist
+  (approved photographs and quotes, the advisor's appointment, the founders'
+  credentials, the assessment status, the athletics date) is confirmed. Photographs go in
   `public/connect/` and are set per story; until then each story shows brand
   artwork. The serif is Newsreader.
 - **Fitness assessment** (5 December 2026; `src/modules/Assessments.tsx`,
