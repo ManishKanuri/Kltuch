@@ -40,6 +40,8 @@ export interface Story {
   /** Or a link to one of the dashboard's pages. */
   link?: { page: ModuleKey; label: string };
   photo: Photo | null;
+  /** Or several portraits side by side in place of one photo (the founders). */
+  portraits?: Photo[];
   art: StoryArt;
   icon?: IconName;
 }
@@ -161,6 +163,13 @@ export const CONNECT = {
       closing: "Sport is a subject now.",
     },
     photo: null,
+    // KLUTCH's collage of the three founders (7 December 2026), cut into its three panels.
+    // Not matched to names: the collage doesn't say who is who.
+    portraits: [
+      { src: "/connect/founder-1.jpg", alt: "A KLUTCH founder dribbling a basketball in a match", position: "38% 14%" },
+      { src: "/connect/founder-2.jpg", alt: "A KLUTCH founder standing on the pitch of a football stadium", position: "50% 58%" },
+      { src: "/connect/founder-3.jpg", alt: "A KLUTCH founder in a suit and sunglasses", position: "35% 10%" },
+    ],
     art: "founders",
   } satisfies Story,
   founderBios: [

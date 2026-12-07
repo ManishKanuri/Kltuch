@@ -419,11 +419,20 @@ function Gallery({ photos }: { photos: Photo[] }) {
   );
 }
 
-/** The story's approved photograph, or the artwork drawn for it until there is one. */
+/** The story's approved photograph (or portraits side by side), or the artwork drawn for it until there is one. */
 function Picture({ story, className = "" }: { story: Story; className?: string }) {
   return (
     <div className={`relative min-w-0 overflow-hidden bg-elevated ${className}`}>
-      {story.photo ? (
+      {story.portraits?.length ? (
+        <div className="absolute inset-0 grid gap-0.5 bg-surface" style={{ gridTemplateColumns: `repeat(${story.portraits.length}, minmax(0, 1fr))` }}>
+          {story.portraits.map((p) => (
+            <div key={p.src} className="relative overflow-hidden bg-elevated">
+              {/* eslint-disable-next-line @next/next/no-img-element -- KLUTCH's own photographs, any size */}
+              <img src={p.src} alt={p.alt} loading="lazy" style={{ objectPosition: p.position }} className="absolute inset-0 h-full w-full object-cover" />
+            </div>
+          ))}
+        </div>
+      ) : story.photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- KLUTCH's own photographs, any size
         <img
           src={story.photo.src}
