@@ -96,7 +96,7 @@ export const CONNECT = {
   /** The honour, set on the advisor's card. */
   prideBadge: { name: "Anandhi Duraiswamy", honour: "Head Coach, Indian Women’s Basketball Team" },
 
-  // The three stories under the cover.
+  // The three stories after the founders and the team.
   updates: [
     {
       id: "assessments",
@@ -155,7 +155,7 @@ export const CONNECT = {
       bio: "Active Telangana basketball player with senior national competition and city-league experience. His competitive sporting background brings practical insight into athlete development and basketball coaching.",
     },
     {
-      name: "Karthik Akura",
+      name: "Karthikeya Koora",
       bio: "Pharmaceutical industry entrepreneur with a deep passion for sport and a shared commitment to building a meaningful grassroots sporting ecosystem.",
     },
   ] satisfies Founder[],
@@ -172,7 +172,7 @@ export const CONNECT = {
     art: "team",
   } satisfies Story,
 
-  // The three stories after the team.
+  // The last three stories.
   more: [
     {
       id: "culture",

@@ -74,14 +74,6 @@ export default function Connect() {
         <PrideCard story={CONNECT.pride} onRead={() => read(CONNECT.pride.id)} />
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {CONNECT.updates.map((s) => (
-          <UpdateCard key={s.id} story={s} onLink={s.link ? go(s.link.page) : undefined}>
-            {s.id === "assessments" && progress && progress.total > 0 && <Progress done={progress.done} total={progress.total} />}
-          </UpdateCard>
-        ))}
-      </div>
-
       <div className="grid gap-5 2xl:grid-cols-2">
         <FeatureCard story={CONNECT.founders} action={{ label: "Read story", onClick: () => read(CONNECT.founders.id) }} />
         <FeatureCard
@@ -89,6 +81,14 @@ export default function Connect() {
           picture={CONNECT.team.photo ? undefined : team.length ? <TeamPhotos team={team} /> : undefined}
           action={go(CONNECT.team.link.page) && { label: CONNECT.team.link.label, onClick: go(CONNECT.team.link.page)! }}
         />
+      </div>
+
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {CONNECT.updates.map((s) => (
+          <UpdateCard key={s.id} story={s} onLink={s.link ? go(s.link.page) : undefined}>
+            {s.id === "assessments" && progress && progress.total > 0 && <Progress done={progress.done} total={progress.total} />}
+          </UpdateCard>
+        ))}
       </div>
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
