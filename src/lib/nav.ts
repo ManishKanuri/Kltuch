@@ -1,8 +1,10 @@
 import type { IconName } from "@/components/icons";
 import { ADMIN_SIGN_IN, OPEN_ACCESS } from "./access";
+import { CONNECT } from "./connect";
 import type { Role } from "./types";
 
 export type ModuleKey =
+  | "connect"
   | "dashboard"
   | "tracking"
   | "classes"
@@ -27,10 +29,16 @@ export interface NavItem {
 // Groups are separated by a gap in the sidebar, as in the deck.
 export type NavGroup = NavItem[];
 
+// KLUTCH Connect, the school's sports newsletter (src/lib/connect.ts), sits
+// above the Dashboard. Until its edition is published only admins see it.
+const CONNECT_ITEM: NavItem = { key: "connect", label: "KLUTCH Connect", icon: "newspaper" };
+const connectFor = (published: boolean) => (published ? [CONNECT_ITEM] : []);
+
 // Admins see and change everything. The menu follows the deck's five entries;
 // the admin's other pages sit as tabs inside them.
 const ADMIN_NAV: NavGroup[] = [
   [
+    CONNECT_ITEM,
     {
       key: "dashboard",
       label: "Dashboard",
@@ -73,6 +81,7 @@ const ADMIN_NAV: NavGroup[] = [
 // the curriculum (KLUTCH's working plan).
 const SCHOOL_NAV: NavGroup[] = [
   [
+    ...connectFor(CONNECT.published),
     {
       key: "dashboard",
       label: "Dashboard",
@@ -99,6 +108,7 @@ const SCHOOL_NAV: NavGroup[] = [
 // Coaches view their schedule; admins record what happened.
 const COACH_NAV: NavGroup[] = [
   [
+    ...connectFor(CONNECT.published),
     { key: "dashboard", label: "My Week", icon: "home" },
     { key: "tracking", label: "Session Tracking", icon: "grid" },
     { key: "curriculum", label: "Curriculum", icon: "list" },
@@ -113,6 +123,12 @@ export const navItemFor = (role: Role, m: ModuleKey): NavItem | undefined =>
   NAV[role].flat().find((item) => item.key === m || item.tabs?.some((t) => t.key === m));
 
 export const canOpen = (role: Role, m: ModuleKey) => !!navItemFor(role, m);
+
+/**
+ * The page a view opens on: the school lands on KLUTCH Connect once it's
+ * published; admins and coaches on their working page.
+ */
+export const homeFor = (role: Role): ModuleKey => (role === "school" && canOpen(role, "connect") ? "connect" : "dashboard");
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: "Admin",

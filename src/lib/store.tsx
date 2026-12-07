@@ -200,8 +200,8 @@ interface StoreShape {
   adminSignIn: boolean;
   chooseView: (role: Role, coachId?: string | null) => void;
   switchView: () => void;
-  active: ModuleKey;
-  setActive: (m: ModuleKey) => void;
+  active: ModuleKey | null; // null: the view's home page (homeFor in nav.ts)
+  setActive: (m: ModuleKey | null) => void;
   currentCoachId: string;
   setCurrentCoachId: (id: string) => void;
   // The signed-in account. With admin sign-in, set only while an admin is signed in.
@@ -298,7 +298,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [actualRole]
   );
 
-  const [active, setActive] = useState<ModuleKey>("dashboard");
+  const [active, setActive] = useState<ModuleKey | null>(null);
   const [previewCoachId, setPreviewCoachId] = useState("");
 
   const chooseView = useCallback(
@@ -311,7 +311,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const next = { role: r, coachId };
       setViewer(next);
       storeViewer(next);
-      setActive("dashboard");
+      setActive(null);
     },
     [adminEmail]
   );

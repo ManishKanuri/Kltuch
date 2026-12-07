@@ -98,10 +98,10 @@ export function Panel({
 /** A navy title bar with the brand's orange and lime slashes, as on the deck's team and results panels. */
 export function BannerTitle({ children, icon }: { children: React.ReactNode; icon?: IconName }) {
   return (
-    <div className="relative flex h-11 items-center gap-2.5 overflow-hidden rounded-t-2xl bg-klutch-navy-2 pl-5 pr-20 text-[1.0625rem] font-bold text-white">
+    <div className="relative flex min-h-11 items-center gap-2.5 overflow-hidden rounded-t-2xl bg-klutch-navy-2 py-2 pl-5 pr-20 text-[1.0625rem] font-bold leading-snug text-white">
       {icon && <Icon name={icon} size={18} />}
       {children}
-      <span aria-hidden className="absolute -right-1 top-0 h-full w-16 skew-x-[-28deg]">
+      <span aria-hidden className="absolute -right-1 top-0 h-11 w-16 skew-x-[-28deg]">
         <span className="absolute inset-y-0 left-0 w-3 bg-klutch-orange" />
         <span className="absolute inset-y-0 left-4 w-3 bg-klutch-lime" />
         <span className="absolute inset-y-0 left-8 w-10 bg-surface" />
@@ -319,6 +319,8 @@ const HOUSE_STYLE: Record<string, { hex: string; pill: string }> = {
 };
 const houseStyle = (house: string) => HOUSE_STYLE[house.trim().toLowerCase()] ?? { hex: "#94A3B8", pill: "bg-[#EEF1F6] text-[#475573]" };
 export const houseHex = (house: string) => houseStyle(house).hex;
+/** A house's pale fill and dark ink (Tailwind classes), for boxes holding its name. */
+export const houseTint = (house: string) => houseStyle(house).pill;
 
 /** A house's name on its colour, with a dot of the full colour. */
 export function HousePill({ house, size = "md" }: { house: string; size?: "md" | "lg" }) {

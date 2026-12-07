@@ -11,8 +11,8 @@ Live: https://kltuch.vercel.app
 
 ## Three levels
 
-- **Admin** (KLUTCH) sees and changes everything. The menu has the deck's five
-  entries, with the admin's other pages as tabs inside them:
+- **Admin** (KLUTCH) sees and changes everything. The menu has KLUTCH Connect
+  and the deck's five entries, with the admin's other pages as tabs inside them:
   - Dashboard: Programme overview, Class analytics, Fitness assessment.
   - Session Tracking: Session tracking, Session management (record sessions,
     both coaches, the drill or activity, students taking part, extra sessions,
@@ -23,7 +23,7 @@ Live: https://kltuch.vercel.app
     Coach analytics, Onboarding.
   - Curriculum, Tournaments & Events, and User Management (admin accounts,
     and approving access once everyone signs in).
-- **School** views only: Dashboard (programme progress, the planned sport mix,
+- **School** views only: KLUTCH Connect (once published), Dashboard (programme progress, the planned sport mix,
   the fitness assessment, week by week, skills practised, every section's
   season so far, sports each class played, missed sessions and why, this week
   and coming up; and the Fitness assessment page, from 5 December 2026), Session
@@ -37,8 +37,20 @@ Live: https://kltuch.vercel.app
 - **Inactive coaches** (Coach Management > Onboarding) disappear from the
   school and coach views, including the sessions they took (the other coach on
   each stays). Admins still see them, lighter.
-- **Coach** views only: My Week, Session Tracking, Curriculum, Tournaments &
-  Events. Admins record sessions and attendance.
+- **Coach** views only: KLUTCH Connect (once published), My Week, Session
+  Tracking, Curriculum, Tournaments & Events. Admins record sessions and attendance.
+- **KLUTCH Connect** (December 2026; `src/modules/Connect.tsx`, copy in
+  `src/lib/connect.ts`): the school's sports newsletter, above the Dashboard in
+  the menu and the school's first page once published. Ten stories: the cover,
+  the advisor and the founders open as full articles; the tournaments and team
+  stories link to their pages; the rest are information only. Live from the
+  dashboard: how many class sections the fitness assessment has reached, the
+  coaches' photos, and the next event's date. Until `published` is true only
+  admins see it, marked as a draft: the copy's checklist (approved photographs
+  and quotes, the advisor's appointment, the founders' credentials, the
+  assessment status, the athletics date) comes first. Photographs go in
+  `public/connect/` and are set per story; until then each story shows brand
+  artwork. The serif is Newsreader.
 - **Fitness assessment** (5 December 2026; `src/modules/Assessments.tsx`,
   `src/lib/assessment-model.ts`, charts in `src/modules/AssessmentCharts.tsx`):
   the sheet's Assessments(600m) tab, one average time per class section.
@@ -53,8 +65,12 @@ Live: https://kltuch.vercel.app
   and the Fitness assessment page. Class averages only, never a student's time.
 - **Houses** show in their colours with their names: Aryabhatta red, Insat
   green, Rohini blue, Bhaskara yellow (`HousePill` in `src/components/ui.tsx`).
-  Tournaments & Events ranks them by places from the sheet's Tournament
-  Backend tab (and points from events added in the dashboard).
+  Tournaments & Events congratulates each winner in a banner (latest first),
+  lists the completed contests with winner and runner-up, and ranks the houses
+  by points from the sheet's Tournament Backend tab: 4 for first, 2 for second,
+  1 for third (`PLACE_POINTS`; an event added in the dashboard can set its own),
+  then by first places. Contests without a winner are still to play; without
+  a date they're listed by sport, dates to be announced.
 
 ## Access needs an admin's approval
 
@@ -225,7 +241,7 @@ src/
   lib/          programme plan and coach rule, analytics, assessment model, report
                 rows, store (data + saves), sheet rows, import, pull and other tabs,
                 attention items, types, dates
-  modules/      Dashboard, MyWeek, SessionTracking, ClassAnalytics, Assessments, CoachesInfo,
+  modules/      Connect, Dashboard, MyWeek, SessionTracking, ClassAnalytics, Assessments, CoachesInfo,
                 Tournaments, Curriculum, SessionManagement, CoachAttendance,
                 CoachAnalytics, CoachOnboarding, UserManagement
 public/brand/   logo, swooshes and athlete art from the design deck

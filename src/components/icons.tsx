@@ -72,7 +72,14 @@ export type IconName =
   | "phone"
   | "award"
   | "list"
-  | "lock";
+  | "lock"
+  | "newspaper"
+  | "runner"
+  | "players"
+  | "handball"
+  | "message"
+  | "map-pin"
+  | "crown";
 
 const P: Record<IconName, React.ReactNode> = {
   "user": <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></>,
@@ -267,6 +274,51 @@ const P: Record<IconName, React.ReactNode> = {
   filter: <path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z" />,
   wave: (
     <path d="M7 11V4a1.5 1.5 0 0 1 3 0v6m0-.5V3.2a1.5 1.5 0 0 1 3 0V10m0-.5V4.5a1.5 1.5 0 0 1 3 0V13c0 4-2.5 8-6.5 8S6 18 5 16l-1.5-3a1.6 1.6 0 0 1 2.8-1.5L7 13" />
+  ),
+  // KLUTCH Connect, the newsletter.
+  newspaper: (
+    <>
+      <path d="M4 5.5h12.5v13A1.5 1.5 0 0 0 18 20H5.5A1.5 1.5 0 0 1 4 18.5Z" />
+      <path d="M16.5 9H20v9.5a1.5 1.5 0 0 1-3 0" />
+      <path d="M7 9h6.5M7 12.5h6.5M7 16h4" />
+    </>
+  ),
+  // Athletics: a runner mid-stride.
+  runner: (
+    <>
+      <circle cx="14.6" cy="4.3" r="1.9" />
+      <path d="M13 8 11 13.5M13 8l3 2.2 2.3-.8M13 8 9.6 9.2 7.6 11.6M11 13.5l3 2.6-1 4.4M11 13.5l-2.6 2.8-3.4.6" />
+    </>
+  ),
+  // Kabaddi: two players facing each other, arms out.
+  players: (
+    <>
+      <circle cx="6.5" cy="5" r="1.7" />
+      <path d="M6.5 7.6 6 13M6 13l-2 5.8M6 13l2.6 5.4M6.3 9.2 3.4 11.2M6.3 9.2l3.3 1.4" />
+      <circle cx="17.5" cy="5" r="1.7" />
+      <path d="M17.5 7.6 18 13M18 13l2 5.8M18 13l-2.6 5.4M17.7 9.2l2.9 2M17.7 9.2l-3.3 1.4" />
+    </>
+  ),
+  handball: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5c-2.6 3-2.6 14 0 17M3.8 10c4.5 1.6 11.9 1.6 16.4 0M5.4 17.2c4-1.8 9.2-1.8 13.2 0" />
+    </>
+  ),
+  message: (
+    <path d="M5.5 4.5h13A1.5 1.5 0 0 1 20 6v8.5a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V16A1.5 1.5 0 0 1 4 14.5V6a1.5 1.5 0 0 1 1.5-1.5Z" />
+  ),
+  "map-pin": (
+    <>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </>
+  ),
+  crown: (
+    <>
+      <path d="M3.5 8 7.5 12 12 5l4.5 7 4-4-1.8 10.5H5.3Z" />
+      <path d="M5.5 21h13" />
+    </>
   ),
   // Tournaments can be any sport, Football included.
   football: (

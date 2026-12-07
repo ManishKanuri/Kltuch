@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, type StartupStatus } from "@/lib/store";
-import { NAV, ROLE_LABEL, canOpen, navItemFor, type ModuleKey, type NavItem } from "@/lib/nav";
+import { NAV, ROLE_LABEL, canOpen, homeFor, navItemFor, type ModuleKey, type NavItem } from "@/lib/nav";
 import { PROGRAMME } from "@/lib/programme";
 import { attentionItems } from "@/lib/attention";
 import { todayISO } from "@/lib/dates";
@@ -11,6 +11,7 @@ import type { Role } from "@/lib/types";
 import { Icon } from "./icons";
 import { PrimaryButton, SecondaryButton, ToastHost } from "./ui";
 
+import Connect from "@/modules/Connect";
 import Dashboard from "@/modules/Dashboard";
 import MyWeek from "@/modules/MyWeek";
 import SessionTracking from "@/modules/SessionTracking";
@@ -27,6 +28,8 @@ import UserManagement from "@/modules/UserManagement";
 
 function ModuleView({ m, role }: { m: ModuleKey; role: Role }) {
   switch (m) {
+    case "connect":
+      return <Connect />;
     case "dashboard":
       return role === "coach" ? <MyWeek /> : <Dashboard />;
     case "tracking":
@@ -61,8 +64,9 @@ export default function Shell() {
   if (status === "choose") return <ViewChooser />;
   if (status !== "ready") return <StartupScreen status={status} onSignOut={signOut} />;
 
-  // A view switch can leave the last page open for a role that can't see it.
-  const shown = canOpen(role, active) ? active : "dashboard";
+  // Each view opens on its home page; a view switch can leave the last page
+  // open for a role that can't see it.
+  const shown = active && canOpen(role, active) ? active : homeFor(role);
   const item = navItemFor(role, shown);
   const go = (m: ModuleKey) => {
     setActive(m);
@@ -249,7 +253,7 @@ function Header({ onMenu, onGo }: { onMenu: () => void; onGo: (m: ModuleKey) => 
           role={role}
           onPreview={(r) => {
             setRole(r);
-            setActive("dashboard");
+            setActive(null);
           }}
           onSwitch={switchView}
           onSignOut={signOut}
