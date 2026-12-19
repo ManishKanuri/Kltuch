@@ -96,11 +96,12 @@ export function Panel({
 }
 
 /** A navy title bar with the brand's orange and lime slashes, as on the deck's team and results panels. */
-export function BannerTitle({ children, icon }: { children: React.ReactNode; icon?: IconName }) {
+export function BannerTitle({ children, icon, right }: { children: React.ReactNode; icon?: IconName; right?: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-11 items-center gap-2.5 overflow-hidden rounded-t-2xl bg-klutch-navy-2 py-2 pl-5 pr-20 text-[1.0625rem] font-bold leading-snug text-white">
+    <div className="relative flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1 overflow-hidden rounded-t-2xl bg-klutch-navy-2 py-2 pl-5 pr-20 text-[1.0625rem] font-bold leading-snug text-white">
       {icon && <Icon name={icon} size={18} />}
       {children}
+      {right && <span className="ml-auto text-[14px] font-semibold text-white/85">{right}</span>}
       <span aria-hidden className="absolute -right-1 top-0 h-11 w-16 skew-x-[-28deg]">
         <span className="absolute inset-y-0 left-0 w-3 bg-klutch-orange" />
         <span className="absolute inset-y-0 left-4 w-3 bg-klutch-lime" />
@@ -259,6 +260,7 @@ const PILL_TONE = {
   green: "bg-[#E3F5E6] text-[#16733A]",
   red: "bg-[#FDE8E8] text-[#C42828]",
   orange: "bg-[#FFF0DC] text-[#A65800]",
+  yellow: "bg-[#FFF4CC] text-[#6E4E00]",
   blue: "bg-[#E3EEFF] text-[#0050C8]",
   grey: "bg-[#EEF1F6] text-[#475573]",
   purple: "bg-[#F0E9FF] text-[#6B2BD9]",
@@ -422,15 +424,23 @@ export function IconButton({
   label,
   onClick,
   tone = "default",
+  disabled = false,
 }: {
   icon: IconName;
   label: string;
   onClick?: () => void;
   tone?: "default" | "danger" | "good";
+  disabled?: boolean;
 }) {
   const color = { default: "text-content hover:bg-elevated", danger: "text-[#E02424] hover:bg-[#FDE8E8]", good: "text-[#2E9B3B] hover:bg-[#E3F5E6]" }[tone];
   return (
-    <button onClick={onClick} aria-label={label} title={label} className={`rounded-lg p-2 transition-colors ${color}`}>
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={`rounded-lg p-2 transition-colors disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${color}`}
+    >
       <Icon name={icon} size={20} strokeWidth={1.9} />
     </button>
   );
