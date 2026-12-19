@@ -36,6 +36,8 @@ export interface IncomingRow {
   coach2: string;
   status: string;
   remarks: string;
+  /** Additional PET Sessions; left out by senders that don't know the column, which leaves it as it is. */
+  additional?: string;
 }
 
 export interface ImportRequest {
@@ -80,6 +82,7 @@ interface Wanted {
   status: SessionStatus;
   reason: string | null | undefined; // undefined: leave as it is
   remarks: string | null | undefined;
+  additional_sessions: string | null | undefined;
 }
 
 export interface ImportOptions {
@@ -208,7 +211,7 @@ export async function importSheet(db: Db, request: ImportRequest, options: Impor
   // Codes stay unique: JGS-20261102-8G, then -2, -3 for a second session that day.
   const codes = new Set(sessions.map((s) => s.code));
   for (const i of inserts) {
-    const base = `${PROGRAMME.code}-${i.insert.date.replace(/-/g, "")}-${i.insert.group_label.replace(/\//g, "")}`;
+    const base = `${PROGRAMME.code}-${i.insert.date.replace(/-/g, "")}-${i.insert.group_label.replace(/[^A-Za-z0-9]/g, "")}`;
     let code = base;
     for (let n = 2; codes.has(code); n++) code = `${base}-${n}`;
     codes.add(code);
@@ -277,6 +280,8 @@ function readRow(raw: IncomingRow, coachByName: Map<string, string>): Wanted | s
   const asReason = remarksAreReason(status);
   if (asReason && remarks.length > 80) return "For a cancelled, not-done or postponed session, keep REMARKS under 80 characters.";
   if (remarks.length > 1000) return "REMARKS is over 1,000 characters.";
+  const additional = raw.additional === undefined ? undefined : str(raw.additional);
+  if (additional && additional.length > 80) return "Additional PET Sessions is over 80 characters.";
 
   return {
     date,
@@ -292,13 +297,14 @@ function readRow(raw: IncomingRow, coachByName: Map<string, string>): Wanted | s
     status,
     reason: asReason ? remarks || null : null,
     remarks: asReason ? undefined : remarks || null,
+    additional_sessions: additional === undefined ? undefined : additional || null,
   };
 }
 
 /** Only the columns that change. */
 function diff(current: SessionRow, wanted: Wanted): SessionUpdate {
   const patch: SessionUpdate = {};
-  const fields = ["date", "grade", "group_label", "teaching_week", "block", "week_in_block", "sport", "activity", "coach_id", "assistant_coach_id", "status", "reason", "remarks"] as const;
+  const fields = ["date", "grade", "group_label", "teaching_week", "block", "week_in_block", "sport", "activity", "coach_id", "assistant_coach_id", "status", "reason", "remarks", "additional_sessions"] as const;
   for (const f of fields) {
     const value = wanted[f];
     if (value === undefined) continue;
@@ -329,6 +335,7 @@ function newSession(schoolId: string, w: Wanted): SessionInsert {
     status: w.status,
     reason: w.reason ?? null,
     remarks: w.remarks ?? null,
+    additional_sessions: w.additional_sessions ?? null,
   };
 }
 

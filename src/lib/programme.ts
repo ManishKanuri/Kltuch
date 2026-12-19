@@ -85,8 +85,9 @@ export const GRADES = [8, 9, 10, 11, 12] as const;
 
 // KLUTCH's planned share of PET sessions over the whole programme, in percent.
 // Set on 30 Nov 2026, when Badminton (10–15%) replaced Football. The session
-// sheet decides which classes play what each week.
-export const SPORT_PLAN: Record<Sport, number> = { Basketball: 44, Volleyball: 44, Badminton: 12 };
+// sheet decides which classes play what each week. Supervised Free Play has no
+// planned share: it's how the sheet has run PET periods since 30 Nov.
+export const SPORT_PLAN: Record<Sport, number> = { Basketball: 44, Volleyball: 44, Badminton: 12, "Supervised Free Play": 0 };
 
 // The sports KLUTCH SportsEd coaches across its programmes, for information on
 // the Coaches page (from KLUTCH, 2 Dec 2026). JGS plays the three above.
@@ -119,6 +120,8 @@ export const CURRICULUM: Record<Sport, { code: string; lesson: string; drills?: 
     { code: "BM3", lesson: "Net Play and Smash Basics", drills: ["Net Shots", "Smash Basics"] },
     { code: "BM3", lesson: "Rally Games and Mini Tournament", drills: ["Rally Games", "Mini Tournament"] },
   ],
+  // Free play has no curriculum.
+  "Supervised Free Play": [],
 };
 
 /** The curriculum's suggested drills for a sport, in teaching order. */

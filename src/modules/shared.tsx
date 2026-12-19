@@ -61,7 +61,7 @@ export function applyFilter(sessions: Session[], f: SessionFilter, today: string
         (f.coach === "none" ? !s.coachId && !s.assistantCoachId : s.coachId === f.coach || s.assistantCoachId === f.coach)) &&
       (f.status === ALL || statusLabel(s, today) === f.status) &&
       (!q ||
-        [s.groupLabel, sessionClass(s), s.sport ?? "", s.activity ?? "", s.lesson ?? "", s.curriculumCode ?? "", coachName(s.coachId), coachName(s.assistantCoachId)]
+        [s.groupLabel, sessionClass(s), s.sport ?? "", s.activity ?? "", s.lesson ?? "", s.curriculumCode ?? "", coachName(s.coachId), coachName(s.assistantCoachId), s.additional ?? ""]
           .join(" ")
           .toLowerCase()
           .includes(q))

@@ -632,6 +632,7 @@ export type Database = {
       pet_sessions: {
         Row: {
           activity: string | null
+          additional_sessions: string | null
           actual_date: string | null
           assistant_coach_id: string | null
           block: number
@@ -662,6 +663,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activity?: string | null
+          additional_sessions?: string | null
           actual_date?: string | null
           assistant_coach_id?: string | null
           block: number
@@ -691,6 +693,7 @@ export type Database = {
         }
         Update: {
           activity?: string | null
+          additional_sessions?: string | null
           actual_date?: string | null
           assistant_coach_id?: string | null
           block?: number
@@ -1168,7 +1171,7 @@ export type Database = {
       gender: "Female" | "Male"
       role: "admin" | "coach" | "school"
       session_status: "Done" | "Pending" | "Cancelled"
-      sport: "Football" | "Basketball" | "Tennis" | "Volleyball" | "Badminton"
+      sport: "Football" | "Basketball" | "Tennis" | "Volleyball" | "Badminton" | "Supervised Free Play"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1312,7 +1315,7 @@ export const Constants = {
       gender: ["Female", "Male"],
       role: ["admin", "coach", "school"],
       session_status: ["Done", "Pending", "Cancelled"],
-      sport: ["Football", "Basketball", "Tennis", "Volleyball", "Badminton"],
+      sport: ["Football", "Basketball", "Tennis", "Volleyball", "Badminton", "Supervised Free Play"],
     },
   },
 } as const

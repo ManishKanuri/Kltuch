@@ -337,7 +337,7 @@ export function HousePill({ house, size = "md" }: { house: string; size?: "md" |
   );
 }
 
-export const SPORT_PILL: Record<Sport, PillTone> = { Basketball: "peach", Volleyball: "blue", Badminton: "berry" };
+export const SPORT_PILL: Record<Sport, PillTone> = { Basketball: "peach", Volleyball: "blue", Badminton: "berry", "Supervised Free Play": "grey" };
 
 export function SportPill({ sport }: { sport: Sport | null }) {
   if (!sport) return <Pill tone="grey">Sport to confirm</Pill>;
@@ -357,8 +357,10 @@ export function SportLabel({ sport, className = "" }: { sport: Sport | null; cla
 
 // Sport identity colours, checked as a set for colour-blind separation (OKLab
 // ΔE ≥ 17 between every pair for protan, deutan and tritan vision). Badminton's
-// berry stays clear of the status greens, reds and ambers.
-export const SPORT_HEX: Record<Sport, string> = { Basketball: "#FF9A1F", Volleyball: "#006CF6", Badminton: "#C2338F" };
+// berry stays clear of the status greens, reds and ambers. Supervised Free Play
+// (added 18 Dec 2026) is a dark slate: teals and greys fell under ΔE 8 against
+// the berry for deutan or protan vision; the slate keeps the set's ΔE ≥ 17.
+export const SPORT_HEX: Record<Sport, string> = { Basketball: "#FF9A1F", Volleyball: "#006CF6", Badminton: "#C2338F", "Supervised Free Play": "#1F2A44" };
 
 // ---------------- Buttons ----------------
 export function PrimaryButton({
@@ -593,7 +595,11 @@ export function Pagination({
 }) {
   // First, last, and up to two either side of the current page.
   const nums = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
-  const btn = "flex h-10 min-w-10 items-center justify-center rounded-xl border border-line bg-surface px-3 text-[15px] font-semibold text-content shadow-card transition-colors hover:border-klutch-blue disabled:opacity-40";
+  // The current page's colours replace the others rather than adding to them:
+  // with both bg-surface and bg-klutch-blue on it, the number went white on white.
+  const base = "flex h-10 min-w-10 items-center justify-center rounded-xl border px-3 text-[15px] font-semibold shadow-card transition-colors hover:border-klutch-blue disabled:opacity-40";
+  const btn = `${base} border-line bg-surface text-content`;
+  const current = `${base} border-klutch-blue bg-klutch-blue text-white`;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
       <span className="text-[15px] text-content">
@@ -608,7 +614,7 @@ export function Pagination({
             <span key={n} className="flex items-center gap-2">
               {i > 0 && n - nums[i - 1] > 1 && <span className="px-1 text-muted">…</span>}
               <button
-                className={n === page ? `${btn} border-klutch-blue bg-klutch-blue text-white hover:border-klutch-blue` : btn}
+                className={n === page ? current : btn}
                 onClick={() => onPage(n)}
                 aria-current={n === page ? "page" : undefined}
               >

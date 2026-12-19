@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { addDays, rangeLabel, todayISO } from "@/lib/dates";
 import { CURRICULUM, PROGRAMME, blockOf, teachingWeek, weekStart } from "@/lib/programme";
-import { SPORTS, SPORT_ICON, type Session, type Sport } from "@/lib/types";
+import { SPORT_ICON, TAUGHT_SPORTS, type Session, type Sport } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { Empty, PageHeader, Panel, Pill, SPORT_HEX, SPORT_PILL, Table, Td, Th, THead, Tr } from "@/components/ui";
 import { SportMix } from "./Insights";
@@ -58,7 +58,7 @@ export default function Curriculum() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        {SPORTS.map((sport) => (
+        {TAUGHT_SPORTS.map((sport) => (
           <SportPlan key={sport} sport={sport} block={block} nowWeek={nowWeek} sessions={sessions} today={today} />
         ))}
       </div>
@@ -82,7 +82,7 @@ function BlockByClass({ sessions }: { sessions: Session[] }) {
     <Table>
       <THead>
         <Th>Class</Th>
-        {SPORTS.map((sport) => (
+        {TAUGHT_SPORTS.map((sport) => (
           <Th key={sport} align="center">
             {sport}
           </Th>
@@ -93,7 +93,7 @@ function BlockByClass({ sessions }: { sessions: Session[] }) {
         {classes.map((cls) => (
           <Tr key={cls}>
             <Td className="font-bold">{cls}</Td>
-            {SPORTS.map((sport) => {
+            {TAUGHT_SPORTS.map((sport) => {
               const n = count(cls, sport);
               return (
                 <Td key={sport} align="center">
@@ -106,7 +106,7 @@ function BlockByClass({ sessions }: { sessions: Session[] }) {
             </Td>
           </Tr>
         ))}
-        {classes.length === 0 && <Empty cols={SPORTS.length + 2}>No sessions in the sheet for this block yet.</Empty>}
+        {classes.length === 0 && <Empty cols={TAUGHT_SPORTS.length + 2}>No sessions in the sheet for this block yet.</Empty>}
       </tbody>
     </Table>
   );

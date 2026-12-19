@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { bucketOf, isHoliday, tally, type Bucket, type Tally } from "@/lib/analytics";
 import { shortDay } from "@/lib/dates";
 import { PROGRAMME, SPORT_PLAN, sectionOf } from "@/lib/programme";
-import { SPORTS, type Session, type Sport } from "@/lib/types";
+import { SPORTS, TAUGHT_SPORTS, type Session, type Sport } from "@/lib/types";
 import { BUCKET_HEX, Donut, HBars, HOLIDAY_HEX, Legend, SplitBars, StackedColumns } from "@/components/charts";
 import { SPORT_HEX } from "@/components/ui";
 import { byClass, sessionClass, weekDates } from "./shared";
@@ -33,18 +33,18 @@ const outcomeOf = (s: Session, today: string): Outcome => (isHoliday(s) ? "Holid
 const tallyValues = (t: Tally) => [t.Done, t.Missed, t.Postponed, t.holiday, t["Not reported"], t.Upcoming];
 
 // ---------------- Sport mix ----------------
-/** The planned share of each sport, beside the sessions each has completed. */
+/** The planned share of each taught sport, beside the sessions each sport (free play too) has completed. */
 export function SportMix({ sessions }: { sessions: Session[] }) {
   const completed = (sport: Sport) => sessions.filter((s) => s.sport === sport && s.status === "Done").length;
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row">
       <Donut
-        segments={SPORTS.map((sport) => ({ label: sport, value: SPORT_PLAN[sport], color: SPORT_HEX[sport] }))}
+        segments={TAUGHT_SPORTS.map((sport) => ({ label: sport, value: SPORT_PLAN[sport], color: SPORT_HEX[sport] }))}
         format={(v) => `${v}%`}
-        label={`Planned sport mix: ${SPORTS.map((s) => `${s} ${SPORT_PLAN[s]}%`).join(", ")}`}
+        label={`Planned sport mix: ${TAUGHT_SPORTS.map((s) => `${s} ${SPORT_PLAN[s]}%`).join(", ")}`}
         center={
           <>
-            <span className="text-[2rem] font-black leading-none tabular-nums text-content">{SPORTS.length}</span>
+            <span className="text-[2rem] font-black leading-none tabular-nums text-content">{TAUGHT_SPORTS.length}</span>
             <span className="mt-1 text-[13px] font-semibold text-muted">Sports</span>
           </>
         }
@@ -68,7 +68,7 @@ export function SportMix({ sessions }: { sessions: Session[] }) {
                     {sport}
                   </span>
                 </td>
-                <td className="py-2.5 text-right font-bold text-content">{SPORT_PLAN[sport]}%</td>
+                <td className={`py-2.5 text-right ${SPORT_PLAN[sport] ? "font-bold text-content" : "text-muted"}`}>{SPORT_PLAN[sport] ? `${SPORT_PLAN[sport]}%` : "No share"}</td>
                 <td className={`py-2.5 text-right ${n ? "font-bold text-content" : "text-muted"}`}>{n || "None yet"}</td>
               </tr>
             );

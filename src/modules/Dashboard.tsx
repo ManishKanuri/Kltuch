@@ -9,7 +9,7 @@ import { deliveryRate, missedByReason, pct, tally } from "@/lib/analytics";
 import { addDays, mondayOf, shortDay, todayISO } from "@/lib/dates";
 import { attentionItems } from "@/lib/attention";
 import { PROGRAMME, teachingWeek, weekStart } from "@/lib/programme";
-import { SPORTS, workedDay, workingDay, type Sport } from "@/lib/types";
+import { TAUGHT_SPORTS, workedDay, workingDay, type Sport } from "@/lib/types";
 import { GroupedBars, HBars, PAIR_HEX } from "@/components/charts";
 import { Icon } from "@/components/icons";
 import { Avatar, Card, FilterBar, FilterSelect, HeroTile, LinkButton, Meter, PageHeader, Panel, Pill, SchoolLogo, SportPill, TileRow } from "@/components/ui";
@@ -31,7 +31,8 @@ export default function Dashboard() {
   const recorded = overall.due - overall["Not reported"];
   const activeCoaches = coaches.filter((c) => c.status === "Active");
   // The programme's sports, or the one the Sport filter picks.
-  const sportsInView = SPORTS.filter((sp) => filter.sport === ALL || filter.sport === sp);
+  // The taught sports: free play isn't counted as a sport delivered.
+  const sportsInView = TAUGHT_SPORTS.filter((sp) => filter.sport === ALL || filter.sport === sp);
   const pending = requests.filter((r) => r.status === "Pending").length;
   const attention = useMemo(
     () => (isAdmin ? attentionItems(sessions, today, coachName, pending) : []),

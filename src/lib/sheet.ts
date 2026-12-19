@@ -77,7 +77,8 @@ const clean = (v: unknown) => (v === null || v === undefined ? "" : String(v).tr
 
 /** "Basketball", "basketball " -> Basketball; anything else is not a dashboard sport. */
 export function parseSport(text: string): Sport | null {
-  const t = clean(text).toLowerCase();
+  const t = clean(text).toLowerCase().replace(/\s+/g, " ");
+  if (t === "free play" || t === "free play (supervised)" || t === "supervised free-play") return "Supervised Free Play";
   return SPORTS.find((s) => s.toLowerCase() === t) ?? null;
 }
 
@@ -90,11 +91,18 @@ export function parseStatus(text: string): SessionStatus | null {
 
 /**
  * The session group for a CLASS and SECTION: 8 + "G" -> 8G, 10 + "J/L" ->
- * 10J/10L, and a blank class with "9C/8A" -> the mixed group 9C/8A.
+ * 10J/10L, 10 + "S (3)" -> 10S (3), and a blank class with "9C/8A" -> the
+ * mixed group 9C/8A.
  */
 export function groupFrom(gradeText: string, sectionText: string): { groupLabel: string; grade: number | null } | null {
   const section = clean(sectionText).toUpperCase().replace(/\s+/g, "");
   const gradeNum = Number(clean(gradeText));
+  // A section with a count after it, as the sheet writes 10 + "S (3)": the group 10S (3).
+  const counted = /^([A-Z]{1,2})\((\d{1,2})\)$/.exec(section);
+  if (counted) {
+    if (!Number.isInteger(gradeNum) || gradeNum < 1 || gradeNum > 12) return null;
+    return { groupLabel: `${gradeNum}${counted[1]} (${counted[2]})`, grade: gradeNum };
+  }
   if (/\d/.test(section)) {
     // A whole group such as 9C/8A typed in SECTION.
     if (!/^\d{1,2}[A-Z]{1,2}(\/\d{1,2}[A-Z]{1,2})*$/.test(section)) return null;

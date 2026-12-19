@@ -37,14 +37,20 @@ export interface School {
 
 // Badminton replaced Football in the programme on 30 Nov 2026. The database
 // still knows "Football" (an enum value can't be dropped), but no session uses it.
-export type Sport = "Basketball" | "Volleyball" | "Badminton";
+// From 30 Nov 2026 the session sheet runs every PET period as Supervised Free
+// Play: a session "sport" without a curriculum.
+export type Sport = "Basketball" | "Volleyball" | "Badminton" | "Supervised Free Play";
 
-export const SPORTS: Sport[] = ["Basketball", "Volleyball", "Badminton"];
+/** Every sport a session can have, as the sheet's SPORT TAUGHT names them. */
+export const SPORTS: Sport[] = ["Basketball", "Volleyball", "Badminton", "Supervised Free Play"];
+/** The sports KLUTCH teaches with a curriculum and a planned share. */
+export const TAUGHT_SPORTS: Sport[] = ["Basketball", "Volleyball", "Badminton"];
 
-export const SPORT_ICON: Record<Sport, "basketball" | "volleyball" | "badminton"> = {
+export const SPORT_ICON: Record<Sport, "basketball" | "volleyball" | "badminton" | "players"> = {
   Basketball: "basketball",
   Volleyball: "volleyball",
   Badminton: "badminton",
+  "Supervised Free Play": "players",
 };
 
 // One weekly PET slot from the school's timetable. The coach assigned here is
@@ -85,12 +91,23 @@ export interface Session {
   coachId: string | null; // lead coach (Coach 1 in the sheet)
   assistantCoachId: string | null; // assisting coach (Coach 2 in the sheet)
   activity: string | null; // the drill or activity taught
+  // The sheet's "Additional PET Sessions" cell: other classes the session's
+  // coaches also took that day, as substitutions ("10K", or "10K, 10L").
+  additional: string | null;
   status: SessionStatus;
   reason: string | null;
   actualDate: string | null; // when it really happened, if not on the scheduled date
   remarks: string | null; // internal to KLUTCH; never shown to the school
   reportedAt: string | null;
   studentsPresent: number | null;
+}
+
+/** The classes in a session's Additional PET Sessions cell: "10K, 10 L" -> ["10K", "10L"]; text without a class counts once. */
+export function additionalClasses(s: Pick<Session, "additional">): string[] {
+  const text = (s.additional ?? "").trim();
+  if (!text) return [];
+  const found = [...text.toUpperCase().matchAll(/(\d{1,2})\s*([A-Z]{1,2})\b/g)].map((m) => `${m[1]}${m[2]}`);
+  return found.length ? found : [text];
 }
 
 // As the session sheet's Coach Attendance tab marks a day: P, HD, L, A, H.

@@ -110,6 +110,7 @@ export function mapSession(row: SessionRow): Session {
     coachId: row.coach_id,
     assistantCoachId: row.assistant_coach_id,
     activity: row.activity,
+    additional: row.additional_sessions,
     status: row.status,
     reason: row.reason,
     actualDate: row.actual_date,

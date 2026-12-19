@@ -631,7 +631,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         while (taken.has(`${base}${n}`)) n += 1;
         code = `${base}${n}`;
       } else {
-        const base = `${PROGRAMME.code}-${x.date.replace(/-/g, "")}-${x.groupLabel.replace(/\//g, "")}`;
+        const base = `${PROGRAMME.code}-${x.date.replace(/-/g, "")}-${x.groupLabel.replace(/[^A-Za-z0-9]/g, "")}`;
         code = base;
         for (let n = 2; taken.has(code); n++) code = `${base}-${n}`;
       }

@@ -156,6 +156,19 @@ In November the sheet shows each class alternating Basketball and Volleyball
 week by week. The sheet decides which class plays which sport; there is no
 rotation in the code any more.
 
+From 30 November 2026 every session in the sheet is **Supervised Free Play**.
+It's a session sport like the others in tallies, filters and the sport-wise
+chart, but it has no curriculum and no planned share (`TAUGHT_SPORTS` in
+`src/lib/types.ts` leaves it out of the curriculum, the planned mix and the
+"sports delivered" count). Class 10's "S (3)" section is a combined group of
+three sections and shows as `10S (3)`.
+
+**Substitutions** come from the sheet's Additional PET Sessions column: the
+classes sent to PET in that session's period because their own teacher was
+away (`pet_sessions.additional_sessions`, `additionalClasses()` in
+`src/lib/types.ts`). Session Tracking shows them per session and counts them
+month by month.
+
 The sports are Basketball, Volleyball and Badminton (Badminton replaced
 Football on 30 Nov 2026). `src/lib/programme.ts` holds:
 
@@ -167,7 +180,8 @@ Football on 30 Nov 2026). `src/lib/programme.ts` holds:
   session), with periods and times from the school's timetable PDF;
 - reference holidays, which are reminders only.
 
-Sessions from the sheet get codes such as `JGS-20261102-8G`. Older ones keep
+Sessions from the sheet get codes such as `JGS-20261102-8G` (letters and
+digits only, so `10S (3)` becomes `JGS-20261207-10S3`). Older ones keep
 `JGS-20261102-P8-8D`, and extra sessions get `-X1`, `-X2`. Add new weeks in
 the sheet.
 

@@ -29,6 +29,8 @@ type Db = SupabaseClient<Database>;
 type SessionRow = Database["public"]["Tables"]["pet_sessions"]["Row"];
 
 export const ATTENDANCE_TAB = "Coach Attendance";
+/** The session tab's optional column of substitutions, added 30 Nov 2026. */
+export const ADDITIONAL_HEADER = "ADDITIONAL PET SESSIONS";
 const MIN_GAP_SECONDS = 20;
 const KEEP_WARNINGS_MS = 24 * 60 * 60 * 1000;
 
@@ -206,6 +208,8 @@ export function readSessions(rows: string[][]): SheetSession[] {
   if (missing.length) throw new PullError(`The ${SHEET_TAB} tab has lost its ${missing.join(", ")} column${missing.length === 1 ? "" : "s"}.`);
   const col = Object.fromEntries(SHEET_HEADERS.map((h) => [h, heads.indexOf(h)])) as Record<(typeof SHEET_HEADERS)[number], number>;
   const idCol = heads.indexOf("SESSION ID");
+  // Optional, since 30 Nov 2026: other classes the coaches also took that day (substitutions).
+  const additionalCol = heads.indexOf(ADDITIONAL_HEADER);
 
   const out: SheetSession[] = [];
   const seen = new Map<string, number>();
@@ -213,7 +217,8 @@ export function readSessions(rows: string[][]): SheetSession[] {
     const r = rows[i];
     const cell = (h: (typeof SHEET_HEADERS)[number]) => (r[col[h]] ?? "").trim();
     const values = SHEET_HEADERS.map(cell);
-    if (!values.some(Boolean)) continue;
+    const additional = additionalCol >= 0 ? (r[additionalCol] ?? "").trim() : "";
+    if (!values.some(Boolean) && !additional) continue;
     const row = i + 1;
     const date = sheetDate(cell("DATE")) ?? cell("DATE"); // an unreadable date is reported by the import
     const rawId = idCol >= 0 ? (r[idCol] ?? "").trim() : "";
@@ -240,8 +245,9 @@ export function readSessions(rows: string[][]): SheetSession[] {
       coach2: cell("COACH 2"),
       status: cell("SESSION STATUS"),
       remarks: cell("REMARKS"),
+      additional,
       key,
-      sig: JSON.stringify([date, ...values.slice(1)]),
+      sig: JSON.stringify([date, ...values.slice(1), additional]),
     });
   }
   return out;
