@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, type StartupStatus } from "@/lib/store";
 import { NAV, ROLE_LABEL, canOpen, homeFor, navItemFor, type ModuleKey, type NavItem } from "@/lib/nav";
 import { PROGRAMME } from "@/lib/programme";
+import { SCHOOL_SIGN_IN } from "@/lib/access";
 import { attentionItems } from "@/lib/attention";
 import { todayISO } from "@/lib/dates";
 import type { Role } from "@/lib/types";
@@ -248,7 +249,7 @@ function Header({ onMenu, onGo }: { onMenu: () => void; onGo: (m: ModuleKey) => 
           who={who}
           openAccess={openAccess}
           adminSignIn={adminSignIn}
-          signedInAs={adminSignIn ? userEmail : null}
+          signedInAs={userEmail}
           canPreview={!openAccess && actualRole === "admin"}
           role={role}
           onPreview={(r) => {
@@ -393,9 +394,11 @@ function AccountMenu({
           )}
           {openAccess && !signedInAs && (
             <p className="mx-1 mb-1 rounded-xl bg-[#FFF0DC] px-3 py-2 text-[12.5px] leading-snug text-[#7A4100]">
-              {adminSignIn
-                ? "The school and coach views open with the link and only show data. The admin view needs the KLUTCH admin sign-in."
-                : "Sign-in is off for the pilot. Anyone with the link can open any view."}
+              {SCHOOL_SIGN_IN
+                ? "The coach views open with the link and only show data. The school view needs the school’s sign-in, and the admin view the KLUTCH admin sign-in."
+                : adminSignIn
+                  ? "The school and coach views open with the link and only show data. The admin view needs the KLUTCH admin sign-in."
+                  : "Sign-in is off for the pilot. Anyone with the link can open any view."}
             </p>
           )}
           {openAccess ? (
@@ -434,10 +437,11 @@ function AccountMenu({
 
 // ---------------- Start screens ----------------
 // Each device picks who is using it (remembered until "Switch view"). The
-// school and coach views open for anyone with the link and only show data; the
-// admin view needs a signed-in KLUTCH admin (src/lib/access.ts).
+// coach views open for anyone with the link and only show data; the school
+// view needs the school's account (or an admin) and the admin view a signed-in
+// KLUTCH admin (src/lib/access.ts).
 function ViewChooser() {
-  const { chooseView, coaches, adminSignIn, userEmail } = useStore();
+  const { chooseView, coaches, adminSignIn, userEmail, signedInRole } = useStore();
   const active = coaches.filter((c) => c.status === "Active");
   return (
     <StartFrame>
@@ -451,7 +455,7 @@ function ViewChooser() {
           body={
             !adminSignIn
               ? "See and change everything: sessions, coaches, attendance, tournaments."
-              : userEmail
+              : signedInRole === "admin"
                 ? `Signed in as ${userEmail}. See and change everything.`
                 : "Sign in to see and change everything: sessions, coaches, attendance, tournaments."
           }
@@ -460,7 +464,13 @@ function ViewChooser() {
         <ChoiceButton
           icon="school"
           title={PROGRAMME.displayName}
-          body="View the programme: delivery, sessions, tournaments, coaches and their attendance."
+          body={
+            !SCHOOL_SIGN_IN
+              ? "View the programme: delivery, sessions, tournaments, coaches and their attendance."
+              : signedInRole === "school"
+                ? `Signed in as ${userEmail}. View the programme: delivery, sessions, tournaments, coaches and their attendance.`
+                : "Sign in with the school’s account to view the programme: delivery, sessions, tournaments, coaches and their attendance."
+          }
           onClick={() => chooseView("school")}
         />
         <div className="rounded-2xl border border-line p-4">
@@ -491,9 +501,11 @@ function ViewChooser() {
 
       <p className="mt-6 flex items-start gap-2 rounded-xl bg-[#FFF0DC] px-3 py-2.5 text-[13px] text-[#7A4100]">
         <Icon name="info" size={16} className="mt-px shrink-0" />
-        {adminSignIn
-          ? "The school and coach views open with this link and only show data. Only a signed-in KLUTCH admin can change anything."
-          : "Sign-in is off for the pilot. Anyone with this link can open any view."}
+        {SCHOOL_SIGN_IN
+          ? "The coach views open with this link and only show data. The school view needs the school’s sign-in, and only a signed-in KLUTCH admin can change anything."
+          : adminSignIn
+            ? "The school and coach views open with this link and only show data. Only a signed-in KLUTCH admin can change anything."
+            : "Sign-in is off for the pilot. Anyone with this link can open any view."}
       </p>
     </StartFrame>
   );

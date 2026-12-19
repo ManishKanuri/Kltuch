@@ -20,7 +20,7 @@ import type {
   Sport,
   TimetableSlot,
 } from "./types";
-import { ADMIN_SIGN_IN, OPEN_ACCESS, VIEW_KEY } from "./access";
+import { ADMIN_SIGN_IN, OPEN_ACCESS, SCHOOL_SIGN_IN, VIEW_KEY } from "./access";
 import { PERIODS, PROGRAMME, blockOf, gradeOf, sessionCode, teachingWeek, weekInBlock } from "./programme";
 import type { ModuleKey } from "./nav";
 import { createClient } from "./supabase/client";
@@ -204,8 +204,11 @@ interface StoreShape {
   setActive: (m: ModuleKey | null) => void;
   currentCoachId: string;
   setCurrentCoachId: (id: string) => void;
-  // The signed-in account. With admin sign-in, set only while an admin is signed in.
+  // The signed-in account. With admin and school sign-in, set only while an
+  // admin or the school's account is signed in.
   userEmail: string | null;
+  // Which of those it is (open access only).
+  signedInRole: "admin" | "school" | null;
   signOut: () => void;
 
   // data (the programme's school only)
@@ -283,12 +286,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Sign-in off: the view picked on the start screen (remembered per device).
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [viewerRead, setViewerRead] = useState(!OPEN_ACCESS);
-  // Admin sign-in: the signed-in admin's email, once this device has been checked.
-  const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const [adminChecked, setAdminChecked] = useState(!(OPEN_ACCESS && ADMIN_SIGN_IN));
-  // The admin view needs a signed-in admin; a device that picked it without one
-  // goes back to the start screen.
-  const viewerAllowed = !!viewer && !(viewer.role === "admin" && ADMIN_SIGN_IN && !adminEmail);
+  // Admin and school sign-in: who is signed in on this device, a KLUTCH admin
+  // or the school's account, once it has been checked.
+  const [signedIn, setSignedIn] = useState<{ email: string; role: "admin" | "school" } | null>(null);
+  const [signInChecked, setSignInChecked] = useState(!(OPEN_ACCESS && (ADMIN_SIGN_IN || SCHOOL_SIGN_IN)));
+  const adminEmail = signedIn?.role === "admin" ? signedIn.email : null;
+  // The admin view needs a signed-in admin, and the school view the school's
+  // account or an admin; a device that picked one without it goes back to the
+  // start screen.
+  const viewerAllowed =
+    !!viewer && !(viewer.role === "admin" && ADMIN_SIGN_IN && !adminEmail) && !(viewer.role === "school" && SCHOOL_SIGN_IN && !signedIn);
 
   const role: Role = OPEN_ACCESS ? (viewerAllowed ? viewer!.role : "school") : (viewAsRole ?? actualRole);
   const setRole = useCallback(
@@ -302,10 +309,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [previewCoachId, setPreviewCoachId] = useState("");
 
   const chooseView = useCallback(
-    (r: Role, coachId: string | null = null) => {
-      // No admin signed in: sign in first; the login page comes back as admin.
-      if (r === "admin" && ADMIN_SIGN_IN && !adminEmail) {
-        window.location.assign("/login");
+    async (r: Role, coachId: string | null = null) => {
+      // The admin view without an admin signed in, or the school view without
+      // the school's account (or an admin): sign in first, and the login page
+      // opens the account's view. The school's account signs out first to open
+      // the admin view, since the login page doesn't open while signed in.
+      if ((r === "admin" && ADMIN_SIGN_IN && !adminEmail) || (r === "school" && SCHOOL_SIGN_IN && !signedIn)) {
+        if (signedIn) await supabase.auth.signOut({ scope: "local" });
+        window.location.assign(`/login?view=${r}`);
         return;
       }
       const next = { role: r, coachId };
@@ -313,7 +324,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       storeViewer(next);
       setActive(null);
     },
-    [adminEmail]
+    [adminEmail, signedIn, supabase]
   );
   const switchView = useCallback(() => {
     setViewer(null);
@@ -321,7 +332,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    if (OPEN_ACCESS && ADMIN_SIGN_IN && adminEmail) {
+    if (OPEN_ACCESS && signedIn) {
       await supabase.auth.signOut({ scope: "local" });
       storeViewer(null);
       // A full page load drops what the admin's session loaded.
@@ -333,7 +344,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut({ scope: "local" });
     // A full page load drops everything this page holds in memory.
     window.location.assign("/login");
-  }, [supabase, switchView, adminEmail]);
+  }, [supabase, switchView, signedIn]);
 
   // ---- Supabase-backed state ----
   const [schools, setSchools] = useState<School[]>([]);
@@ -372,32 +383,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setViewerRead(true);
   }, []);
 
-  // ---- admin sign-in: is a KLUTCH admin signed in on this device? ----
+  // ---- admin and school sign-in: is a KLUTCH admin or the school signed in here? ----
   useEffect(() => {
-    if (!(OPEN_ACCESS && ADMIN_SIGN_IN)) return;
+    if (!(OPEN_ACCESS && (ADMIN_SIGN_IN || SCHOOL_SIGN_IN))) return;
     let cancelled = false;
 
     async function check() {
-      let email: string | null = null;
+      let found: { email: string; role: "admin" | "school" } | null = null;
       try {
         const {
           data: { user },
         } = await supabase.auth.getUser();
         if (user) {
           const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-          if (profile?.role === "admin") email = user.email ?? "admin";
+          if (profile?.role === "admin" || profile?.role === "school") found = { email: user.email ?? profile.role, role: profile.role };
         }
       } catch {
         // Offline or Supabase unreachable: treated as not signed in.
       }
       if (cancelled) return;
-      setAdminEmail(email);
-      setAdminChecked(true);
+      setSignedIn(found);
+      setSignInChecked(true);
     }
 
     check();
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") setAdminEmail(null);
+      if (event === "SIGNED_OUT") setSignedIn(null);
       // Not awaited inside the callback: Supabase calls from here can deadlock.
       else if (event === "SIGNED_IN" || event === "USER_UPDATED") setTimeout(check, 0);
     });
@@ -899,9 +910,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const status: StartupStatus = (() => {
     if (profileStatus !== "ready") return profileStatus;
     if (dataStatus !== "ready") return dataStatus;
-    if (!viewerRead || !adminChecked) return "loading";
+    if (!viewerRead || !signInChecked) return "loading";
     // A device left on a coach who has since gone inactive picks again, and
-    // one left on the admin view without an admin signed in.
+    // one left on the admin or school view without its sign-in.
     if (
       OPEN_ACCESS &&
       (!viewerAllowed || (viewer!.role === "coach" && !coaches.some((c) => c.id === viewer!.coachId && c.status === "Active")))
@@ -924,7 +935,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setActive,
       currentCoachId,
       setCurrentCoachId: setPreviewCoachId,
-      userEmail: OPEN_ACCESS ? adminEmail : userEmail,
+      userEmail: OPEN_ACCESS ? (signedIn?.email ?? null) : userEmail,
+      signedInRole: OPEN_ACCESS ? (signedIn?.role ?? null) : null,
       signOut,
       school,
       schools,
@@ -963,7 +975,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       active,
       currentCoachId,
       userEmail,
-      adminEmail,
+      signedIn,
       signOut,
       school,
       schools,

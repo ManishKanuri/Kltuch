@@ -1,4 +1,5 @@
-// Who has to sign in. Since 4 Dec 2026: only KLUTCH admins.
+// Who has to sign in. Since 4 Dec 2026 KLUTCH admins, and since 18 Dec 2026
+// the school.
 //
 // OPEN_ACCESS: the school and coach views open without an account. Each device
 // picks a view on the start screen; those views only show, never change, data.
@@ -17,6 +18,14 @@
 // apply supabase/switch-on/drop_open_pilot_policies.sql.
 export const OPEN_ACCESS = true;
 export const ADMIN_SIGN_IN = true;
+
+// SCHOOL_SIGN_IN (since 18 Dec 2026): the school view needs the school's own
+// account too (a profile with role school and the school's school_id;
+// scripts/create-school-login.ts makes one), or a signed-in KLUTCH admin. The
+// coach views still open without an account. The database still lets visitors
+// who aren't signed in read the programme's data, because the coach views
+// need it; that ends when OPEN_ACCESS goes false.
+export const SCHOOL_SIGN_IN = true;
 
 /** The start screen's memory of which view this device picked. */
 export const VIEW_KEY = "klutch-view";

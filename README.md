@@ -23,14 +23,23 @@ Live: https://kltuch.vercel.app
     Coach analytics, Onboarding.
   - Curriculum, Tournaments & Events, and User Management (admin accounts,
     and approving access once everyone signs in).
-- **School** views only: KLUTCH Connect (its first page), Dashboard (programme progress, the planned sport mix,
+- **School** views only, signed in with the school's account (since 18 December
+  2026): KLUTCH Connect (its first page), Dashboard (programme progress, the planned sport mix,
   the fitness assessment, week by week, skills practised, every section's
   season so far, sports each class played, missed sessions and why, this week
   and coming up; and the Fitness assessment page, from 5 December 2026), Session
   Tracking, Tournaments & Events, Coaches (photo, full name, headline, about,
   qualifications, achievements, expertise, sport, classes, phone) and coach
-  Attendance, weekly or monthly (from 2 December 2026). It never sees KLUTCH's
-  remarks or the curriculum.
+  Attendance (from 2 December 2026). It never sees KLUTCH's remarks or the
+  curriculum.
+- **Coach Attendance** (redesigned 18 December 2026) works a month at a time
+  (the month picker, top right): a monthly overview band (coaches, working
+  days marked, team attendance as coach-days worked out of coach-days marked,
+  days worked, approved leave, absences), a coach-wise summary, the split of
+  coach-days as a donut, and the daily register a week or the whole month at
+  a time. It counts up to the last day the sheet has marked; holidays are left
+  out and half days count as worked. The register opens on the latest week
+  with marks.
 - **The coaching team** shows side by side, one male and one female coach
   beside each other, each sport's pair together: `coaches.team_order`
   (Kanna, Sujatha, Sai, Samatha). Coaches without a place follow by name.
@@ -111,6 +120,20 @@ right). More admins: User Management > Add a user with the admin role (they
 get an activation email, which needs the email sender below), or Supabase >
 Authentication > Users > Add user with a password, plus a `profiles` row with
 role `admin`. The approval layer for everyone is built but stays off.
+
+**Since 18 December 2026 the school signs in too** (`SCHOOL_SIGN_IN` in
+`src/lib/access.ts`). On the start screen the school's button opens "School
+sign-in" (`/login?view=school`); the school's account, or an admin, goes to
+the school view, and a device that had picked the school view before is asked
+to sign in. The account has role `school` and the programme's `school_id`; the
+database's "school reads own …" policies let it read the school's data and
+change nothing, and every server route still needs an admin. Make the account,
+or give it a new password, with
+`set -a && source .env.local && set +a && npx tsx scripts/create-school-login.ts <email> [--reset]`:
+no email is sent, and the password is printed once. The coach views still open
+without an account, and the database still lets visitors who aren't signed in
+read the programme's data, because the coach views need it, until sign-in is
+switched on for everyone below.
 
 ### Before switching sign-in on: an email sender
 

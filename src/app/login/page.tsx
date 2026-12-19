@@ -3,17 +3,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { OPEN_ACCESS, VIEW_KEY } from "@/lib/access";
+import { OPEN_ACCESS, SCHOOL_SIGN_IN, VIEW_KEY } from "@/lib/access";
+import { PROGRAMME } from "@/lib/programme";
 import { createClient } from "@/lib/supabase/client";
 import { AuthButton, AuthCard, AuthField, AuthFrame, AuthMessage } from "@/components/auth";
 
-// With admin sign-in (src/lib/access.ts) this is where KLUTCH admins sign in;
-// the school and coach views open without an account. With sign-in on for
-// everyone it is everyone's way in.
+// With admin and school sign-in (src/lib/access.ts) this is where KLUTCH
+// admins and the school sign in; the coach views open without an account.
+// With sign-in on for everyone it is everyone's way in.
 
 /**
- * With admin sign-in, only admin accounts sign in here: anyone else is signed
- * out again. Returns an error to show, or null after opening the admin view.
+ * With admin and school sign-in, only admin accounts and the school's account
+ * sign in here: anyone else is signed out again. Returns an error to show, or
+ * null after opening the account's view.
  */
 async function enterSignedIn(router: ReturnType<typeof useRouter>): Promise<string | null> {
   if (OPEN_ACCESS) {
@@ -22,12 +24,15 @@ async function enterSignedIn(router: ReturnType<typeof useRouter>): Promise<stri
       data: { user },
     } = await supabase.auth.getUser();
     const { data: profile } = user ? await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle() : { data: null };
-    if (profile?.role !== "admin") {
+    const role = profile?.role === "admin" || (SCHOOL_SIGN_IN && profile?.role === "school") ? profile.role : null;
+    if (!role) {
       await supabase.auth.signOut({ scope: "local" });
-      return "This account isn't a KLUTCH admin. The school and coach views open without signing in.";
+      return SCHOOL_SIGN_IN
+        ? "This account isn't a KLUTCH admin or the school’s account. Coaches open their view without signing in."
+        : "This account isn't a KLUTCH admin. The school and coach views open without signing in.";
     }
     try {
-      window.localStorage.setItem(VIEW_KEY, JSON.stringify({ role: "admin", coachId: null }));
+      window.localStorage.setItem(VIEW_KEY, JSON.stringify({ role, coachId: null }));
     } catch {
       // Private windows can refuse storage; the start screen asks again.
     }
@@ -51,6 +56,16 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   // From the link itself (expired, already used), separate from form errors.
   const [linkError, setLinkError] = useState<string | null>(null);
+  // The view picked on the start screen (/login?view=school), for the title.
+  const [view, setView] = useState<string | null>(null);
+  useEffect(() => setView(new URLSearchParams(window.location.search).get("view")), []);
+  const signInTitle = !OPEN_ACCESS
+    ? "Login to Your Account"
+    : !SCHOOL_SIGN_IN || view === "admin"
+      ? "KLUTCH admin sign-in"
+      : view === "school"
+        ? "School sign-in"
+        : "KLUTCH SportsEd sign-in";
 
   useEffect(() => {
     const supabase = createClient();
@@ -163,7 +178,7 @@ export default function LoginPage() {
   return (
     <AuthFrame>
       {mode === "signin" && (
-        <AuthCard title={OPEN_ACCESS ? "KLUTCH admin sign-in" : "Login to Your Account"}>
+        <AuthCard title={signInTitle} sub={OPEN_ACCESS && SCHOOL_SIGN_IN && view === "school" ? PROGRAMME.displayName : undefined}>
           <form onSubmit={signIn} className="space-y-4">
             {linkError && <AuthMessage tone="error">{linkError}</AuthMessage>}
             <AuthField icon="user" label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} />
@@ -178,9 +193,9 @@ export default function LoginPage() {
           </form>
           {OPEN_ACCESS ? (
             <p className="mt-5 border-t border-line pt-4 text-center text-[15px] text-content">
-              Not an admin?{" "}
+              {SCHOOL_SIGN_IN ? "A coach?" : "Not an admin?"}{" "}
               <Link href="/" className="font-bold text-[#0050C8] underline underline-offset-2">
-                Open the school or coach view
+                {SCHOOL_SIGN_IN ? "Open the coach view" : "Open the school or coach view"}
               </Link>
             </p>
           ) : (
