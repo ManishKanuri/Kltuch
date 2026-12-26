@@ -84,7 +84,7 @@ export default function RequestAccessPage() {
 
   return (
     <AuthFrame>
-      <AuthCard title="Welcome to KLUTCH SportsEd" sub="Request portal access">
+      <AuthCard title="Request portal access">
         <form onSubmit={submit} className="space-y-4">
           <AuthField icon="user" label="Full name" autoComplete="name" value={fullName} onChange={setFullName} />
           <AuthField icon="mail" label="Email address" type="email" autoComplete="email" value={email} onChange={setEmail} />

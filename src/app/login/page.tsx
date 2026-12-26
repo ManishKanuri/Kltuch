@@ -7,6 +7,7 @@ import { OPEN_ACCESS, SCHOOL_SIGN_IN, VIEW_KEY } from "@/lib/access";
 import { PROGRAMME } from "@/lib/programme";
 import { createClient } from "@/lib/supabase/client";
 import { AuthButton, AuthCard, AuthField, AuthFrame, AuthMessage } from "@/components/auth";
+import { Icon } from "@/components/icons";
 
 // With admin and school sign-in (src/lib/access.ts) this is where KLUTCH
 // admins and the school sign in; the coach views open without an account.
@@ -62,7 +63,7 @@ export default function LoginPage() {
   const signInTitle = !OPEN_ACCESS
     ? "Login to Your Account"
     : !SCHOOL_SIGN_IN || view === "admin"
-      ? "KLUTCH admin sign-in"
+      ? "KLUTCH Admin sign-in"
       : view === "school"
         ? "School sign-in"
         : "KLUTCH SportsEd sign-in";
@@ -192,10 +193,9 @@ export default function LoginPage() {
             </div>
           </form>
           {OPEN_ACCESS ? (
-            <p className="mt-5 border-t border-line pt-4 text-center text-[15px] text-content">
-              {SCHOOL_SIGN_IN ? "A coach?" : "Not an admin?"}{" "}
-              <Link href="/" className="font-bold text-[#0050C8] underline underline-offset-2">
-                {SCHOOL_SIGN_IN ? "Open the coach view" : "Open the school or coach view"}
+            <p className="mt-4 text-center text-[15px] text-content">
+              <Link href="/" className="inline-flex items-center gap-1 font-bold text-[#0050C8] underline underline-offset-2">
+                <Icon name="chevron-left" size={17} /> Back to Select Your Access
               </Link>
             </p>
           ) : (

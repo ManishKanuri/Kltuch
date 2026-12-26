@@ -79,7 +79,13 @@ export type IconName =
   | "handball"
   | "message"
   | "map-pin"
-  | "crown";
+  | "crown"
+  | "gear"
+  | "headset"
+  | "cloud-up"
+  | "laptop"
+  | "shield-check"
+  | "calendar-grid";
 
 const P: Record<IconName, React.ReactNode> = {
   "user": <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></>,
@@ -241,9 +247,9 @@ const P: Record<IconName, React.ReactNode> = {
   ),
   whistle: (
     <>
-      <path d="M13 8h8v3a5 5 0 0 1-5 5 5 5 0 0 1-5-5V8Z" />
-      <circle cx="6.5" cy="12.5" r="0" />
-      <path d="M13 10 4 7" />
+      <path d="M9 8h12.5v4.5h-7A5.6 5.6 0 1 1 9 8Z" />
+      <circle cx="9" cy="13.6" r="1.9" />
+      <path d="M13.5 8v2.2" />
     </>
   ),
   calendar: (
@@ -318,6 +324,45 @@ const P: Record<IconName, React.ReactNode> = {
     <>
       <path d="M3.5 8 7.5 12 12 5l4.5 7 4-4-1.8 10.5H5.3Z" />
       <path d="M5.5 21h13" />
+    </>
+  ),
+  // The start screen's own icons.
+  gear: (
+    <>
+      <path d="M10.3 2.8h3.4l.5 2.5 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.5.5v3.4l-2.5.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.5h-3.4l-.5-2.5-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8-2.5-.5v-3.4l2.5-.5.8-1.8-1.5-2.2 2.4-2.4L8 6.1l1.8-.8Z" transform="translate(.7 -.6) scale(.94)" />
+      <circle cx="12" cy="12" r="3.2" />
+    </>
+  ),
+  headset: (
+    <>
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+      <rect x="3" y="13" width="4" height="6" rx="1.6" />
+      <rect x="17" y="13" width="4" height="6" rx="1.6" />
+      <path d="M19 19c0 1.6-1.6 2.5-4.5 2.5" />
+    </>
+  ),
+  "cloud-up": (
+    <>
+      <path d="M7.5 18.5H7a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.2 4 4 0 0 1-.4 7.8h-1" />
+      <path d="M12 20.5v-8M9 15l3-3 3 3" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect x="4.5" y="5" width="15" height="10.5" rx="1.5" />
+      <path d="M2.5 19h19" />
+    </>
+  ),
+  "shield-check": (
+    <>
+      <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z" />
+      <path d="m8.8 12 2.3 2.3 4.2-4.4" />
+    </>
+  ),
+  "calendar-grid": (
+    <>
+      <rect x="3.5" y="5" width="17" height="16" rx="2" />
+      <path d="M8 3v4M16 3v4M3.5 10h17M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01M16 17h.01" />
     </>
   ),
   // Tournaments can be any sport, Football included.

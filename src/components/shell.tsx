@@ -9,7 +9,8 @@ import { SCHOOL_SIGN_IN } from "@/lib/access";
 import { attentionItems } from "@/lib/attention";
 import { todayISO } from "@/lib/dates";
 import type { Role } from "@/lib/types";
-import { Icon } from "./icons";
+import { AuthFrame } from "./auth";
+import { Icon, type IconName } from "./icons";
 import { PrimaryButton, SecondaryButton, ToastHost } from "./ui";
 
 import Connect from "@/modules/Connect";
@@ -441,129 +442,101 @@ function AccountMenu({
 // view needs the school's account (or an admin) and the admin view a signed-in
 // KLUTCH admin (src/lib/access.ts).
 function ViewChooser() {
-  const { chooseView, coaches, adminSignIn, userEmail, signedInRole } = useStore();
+  const { chooseView, coaches, userEmail, signedInRole } = useStore();
+  const [coachOpen, setCoachOpen] = useState(false);
   const active = coaches.filter((c) => c.status === "Active");
   return (
-    <StartFrame>
-      <h1 className="text-[2rem] font-black leading-tight tracking-[-0.02em] text-content">Who&rsquo;s using the dashboard?</h1>
-      <p className="mt-1.5 text-[15px] text-muted">{PROGRAMME.displayName}, PET programme for Classes 8–12.</p>
-
-      <div className="mt-6 space-y-3">
-        <ChoiceButton
-          icon="settings"
-          title="KLUTCH admin"
-          body={
-            !adminSignIn
-              ? "See and change everything: sessions, coaches, attendance, tournaments."
-              : signedInRole === "admin"
-                ? `Signed in as ${userEmail}. See and change everything.`
-                : "Sign in to see and change everything: sessions, coaches, attendance, tournaments."
-          }
+    <AuthFrame>
+      <h2 className="text-[1.2rem] font-bold text-[#08153F]">Select Your Access</h2>
+      <div className="mt-3 space-y-3 short:lg:space-y-2">
+        <AccessCard
+          tone="blue"
+          icon="gear"
+          title="KLUTCH Admin"
+          body="Manage overall programme, data, users, coaches and school operations."
+          note={signedInRole === "admin" ? `Signed in as ${userEmail}` : undefined}
           onClick={() => chooseView("admin")}
         />
-        <ChoiceButton
+        <AccessCard
+          tone="orange"
           icon="school"
-          title={PROGRAMME.displayName}
-          body={
-            !SCHOOL_SIGN_IN
-              ? "View the programme: delivery, sessions, tournaments, coaches and their attendance."
-              : signedInRole === "school"
-                ? `Signed in as ${userEmail}. View the programme: delivery, sessions, tournaments, coaches and their attendance.`
-                : "Sign in with the school’s account to view the programme: delivery, sessions, tournaments, coaches and their attendance."
-          }
+          title="School Access"
+          body={PROGRAMME.displayName}
+          note={signedInRole === "school" ? `Signed in as ${userEmail}` : undefined}
           onClick={() => chooseView("school")}
         />
-        <div className="rounded-2xl border border-line p-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E4F4D8] text-[#1F6B26]">
-              <Icon name="whistle" size={22} />
-            </span>
-            <div>
-              <div className="text-[16px] font-bold text-content">Coach</div>
-              <div className="text-[13.5px] text-muted">View your sessions and schedule.</div>
+        <div>
+          <AccessCard
+            tone="green"
+            icon="whistle"
+            title="Coach Access"
+            body="View your sessions, schedule and attendance."
+            expanded={coachOpen}
+            onClick={() => setCoachOpen((v) => !v)}
+          />
+          {/* Coaches open their own view by name, without an account. */}
+          <div id="coach-names" hidden={!coachOpen}>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {active.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => chooseView("coach", c.id)}
+                  className="rounded-xl border border-[#CFE3BD] px-3 py-2 text-left text-[15px] font-bold text-[#08153F] transition-colors hover:border-[#5E9E2E] hover:bg-[#F3FAEC]"
+                >
+                  {c.name}
+                  {c.sport && <span className="block text-[12.5px] font-medium text-[#4A5A7D]">{c.sport}</span>}
+                </button>
+              ))}
+              {active.length === 0 && <p className="col-span-2 text-[14px] text-[#4A5A7D]">No coaches yet. The admin adds them.</p>}
             </div>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {active.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => chooseView("coach", c.id)}
-                className="rounded-xl border border-line px-3 py-2.5 text-left text-[15px] font-bold text-content transition-colors hover:border-klutch-blue"
-              >
-                {c.name}
-                {c.sport && <span className="block text-[12.5px] font-medium text-muted">{c.sport}</span>}
-              </button>
-            ))}
-            {active.length === 0 && <p className="col-span-2 text-[13.5px] text-muted">No coaches yet. The admin adds them.</p>}
           </div>
         </div>
       </div>
-
-      <p className="mt-6 flex items-start gap-2 rounded-xl bg-[#FFF0DC] px-3 py-2.5 text-[13px] text-[#7A4100]">
-        <Icon name="info" size={16} className="mt-px shrink-0" />
-        {SCHOOL_SIGN_IN
-          ? "The coach views open with this link and only show data. The school view needs the school’s sign-in, and only a signed-in KLUTCH admin can change anything."
-          : adminSignIn
-            ? "The school and coach views open with this link and only show data. Only a signed-in KLUTCH admin can change anything."
-            : "Sign-in is off for the pilot. Anyone with this link can open any view."}
-      </p>
-    </StartFrame>
+    </AuthFrame>
   );
 }
 
-function ChoiceButton({ icon, title, body, onClick }: { icon: "settings" | "school"; title: string; body: string; onClick: () => void }) {
+const ACCESS_TONE = {
+  blue: { card: "border-l-[#1C62DB] bg-[#EBF3FF] hover:bg-[#DFECFF]", icon: "bg-[#D5E6FF] text-[#1257D0]" },
+  orange: { card: "border-l-[#F0701F] bg-[#FFF2E8] hover:bg-[#FFE9D9]", icon: "bg-[#FFE4D1] text-[#D9560B]" },
+  green: { card: "border-l-[#6DB33A] bg-[#F1F9EA] hover:bg-[#E7F4DC]", icon: "bg-[#DFF0D0] text-[#4C8F1F]" },
+} as const;
+
+function AccessCard({
+  tone,
+  icon,
+  title,
+  body,
+  note,
+  expanded,
+  onClick,
+}: {
+  tone: keyof typeof ACCESS_TONE;
+  icon: IconName;
+  title: string;
+  body: string;
+  note?: string;
+  /** Set when the card opens a list below it instead of leaving the page. */
+  expanded?: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line p-4 text-left transition-colors hover:border-klutch-blue"
+      aria-expanded={expanded}
+      aria-controls={expanded === undefined ? undefined : "coach-names"}
+      className={`flex min-h-[5.25rem] w-full items-center gap-4 rounded-xl border-l-[6px] py-2.5 pl-4 pr-4 text-left shadow-[0_2px_8px_-3px_rgba(11,37,80,0.18)] transition-colors sm:gap-6 sm:pl-5 short:lg:min-h-[4.5rem] short:lg:py-1.5 ${ACCESS_TONE[tone].card}`}
     >
-      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${icon === "settings" ? "bg-[#E3EEFF] text-[#0050C8]" : "bg-[#FFE9D6] text-[#A84A00]"}`}>
-        <Icon name={icon} size={22} />
+      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl sm:w-[4.25rem] ${ACCESS_TONE[tone].icon}`}>
+        <Icon name={icon} size={36} strokeWidth={1.6} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[16px] font-bold text-content">{title}</span>
-        <span className="mt-0.5 block text-[13.5px] text-muted">{body}</span>
+        <span className="block text-[17px] font-bold leading-snug text-[#08153F]">{title}</span>
+        <span className="block text-[14px] leading-snug text-[#2F3D60]">{body}</span>
+        {note && <span className="block truncate text-[12.5px] font-semibold leading-snug text-[#2F3D60]">{note}</span>}
       </span>
-      <Icon name="chevron-right" size={20} className="shrink-0 text-muted" />
+      <Icon name={expanded ? "chevron-down" : "chevron-right"} size={24} strokeWidth={2.4} className="shrink-0 text-[#08153F]" />
     </button>
-  );
-}
-
-function StartFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-klutch-navy px-4 py-10">
-      <img src="/brand/swoosh.svg" alt="" aria-hidden className="pointer-events-none absolute -right-24 -top-10 w-[38rem] max-w-none opacity-90" />
-      <BottomStripes />
-      <img src="/brand/athlete-orange.svg" alt="" aria-hidden className="pointer-events-none absolute bottom-6 left-6 hidden h-40 md:block" />
-      <img src="/brand/athlete-lime.svg" alt="" aria-hidden className="pointer-events-none absolute bottom-20 left-40 hidden h-40 md:block" />
-      <main className="relative w-full max-w-lg rounded-3xl bg-surface p-6 shadow-modal sm:p-8">
-        <div className="mb-6 flex items-center gap-3">
-          <Image src="/brand/logo-k.png" alt="" width={46} height={50} className="h-[50px] w-auto" />
-          <div>
-            <div className="text-[1.375rem] font-black leading-none text-klutch-navy">KLUTCH SportsEd</div>
-            <div className="mt-1 text-[13px] font-semibold text-muted">School Sports Development Programme</div>
-          </div>
-        </div>
-        {children}
-      </main>
-    </div>
-  );
-}
-
-// The brand's three stripes sweeping up along the foot of the start screens,
-// answering the swoosh at the top.
-function BottomStripes() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 1200 200"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full sm:h-40"
-    >
-      <path d="M0 186 C 400 168, 850 118, 1200 18 L1200 52 C 860 150, 420 194, 0 200 Z" fill="#B3F000" />
-      <path d="M240 200 C 640 176, 960 128, 1200 70 L1200 106 C 980 160, 700 192, 420 200 Z" fill="#006CF6" />
-      <path d="M520 200 C 820 182, 1040 150, 1200 114 L1200 144 C 1060 174, 880 196, 700 200 Z" fill="#FF8900" />
-    </svg>
   );
 }
 
@@ -577,7 +550,7 @@ function StartupScreen({ status, onSignOut }: { status: Exclude<StartupStatus, "
     error: ["Couldn’t load the dashboard", "Check your connection, then try again."],
   } as const;
   return (
-    <StartFrame>
+    <AuthFrame>
       {status === "loading" ? (
         <p role="status" className="flex items-center gap-2 text-[15px] text-muted">
           <span className="h-2.5 w-2.5 animate-pulse-dot rounded-full bg-klutch-blue motion-reduce:animate-none" />
@@ -585,7 +558,7 @@ function StartupScreen({ status, onSignOut }: { status: Exclude<StartupStatus, "
         </p>
       ) : (
         <div role="alert">
-          <h1 className="text-xl font-extrabold text-content">{message[status][0]}</h1>
+          <h2 className="text-xl font-extrabold text-content">{message[status][0]}</h2>
           <p className="mt-2 text-[15px] text-muted">{message[status][1]}</p>
           <div className="mt-5 flex gap-2">
             {status !== "no-profile" && <PrimaryButton onClick={() => window.location.reload()}>Try again</PrimaryButton>}
@@ -597,6 +570,6 @@ function StartupScreen({ status, onSignOut }: { status: Exclude<StartupStatus, "
           </div>
         </div>
       )}
-    </StartFrame>
+    </AuthFrame>
   );
 }
